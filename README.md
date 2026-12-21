@@ -1,6 +1,4 @@
-# Adaptive Video Player
-
-<img width="1192" height="798" alt="adaptive-video-player-homepage" src="https://github.com/user-attachments/assets/47f0ea40-e1e4-4f69-9c52-eceeb032af27" />
+<img width="952" height="798" alt="adaptive-video-player-homepage" src="https://github.com/user-attachments/assets/f624e824-db29-4d3e-89d5-b50c34bcfe26" />
 
 A browser video player for testing how connection speed affects video quality and buffering.
 

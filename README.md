@@ -1,4 +1,4 @@
-# Adaptive video player
+# Adaptive Video Player
 
 <img width="1192" height="798" alt="adaptive-video-player-homepage" src="https://github.com/user-attachments/assets/47f0ea40-e1e4-4f69-9c52-eceeb032af27" />
 

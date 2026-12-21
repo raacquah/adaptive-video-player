@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { Window } from "happy-dom";
+import { setupPlaybackControls, PLAYBACK_SPEEDS } from "../frontend/src/player-controls.js";
+import { setupTheme } from "../frontend/src/theme.js";
+import { setupFullscreen } from "../frontend/src/fullscreen.js";
+
+const html = readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8");
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+function page() {
+  const window = new Window({
+    url: "http://localhost:3000",
+    settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+  });
+  window.document.write(html);
+  const get = (id: string) => window.document.getElementById(id)!;
+  return { window, document: window.document, get };
+}
+
+test("theme choice is restored and toggled independently from system preference", () => {
+  const { window, document, get } = page();
+  window.localStorage.setItem("abr-player:theme", "dark");
+  const button = get("theme-toggle");
+  setupTheme(button as unknown as HTMLButtonElement);
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  button.click();
+  assert.equal(document.documentElement.dataset.theme, "light");
+  assert.equal(window.localStorage.getItem("abr-player:theme"), "light");
+  assert.equal(button.getAttribute("aria-pressed"), "false");
+  window.happyDOM.abort();
+});
+
+test("sound and all eight speed options update the media element and saved preferences", () => {
+  const { window, get } = page();
+  const video = get("video") as unknown as HTMLVideoElement;
+  const sound = get("sound-toggle");
+  const speed = get("playback-speed") as unknown as HTMLSelectElement;
+  setupPlaybackControls(video, sound as unknown as HTMLButtonElement, speed);
+  assert.equal(video.muted, true);
+  sound.click();
+  assert.equal(video.muted, false);
+  assert.equal(sound.textContent, "Sound on");
+  assert.equal(window.localStorage.getItem("abr-player:muted"), "false");
+  video.volume = 0;
+  video.dispatchEvent(new window.Event("volumechange") as unknown as Event);
+  assert.equal(sound.textContent, "Sound off");
+  sound.click();
+  assert.equal(video.muted, false);
+  assert.equal(video.volume, 1);
+  assert.deepEqual(Array.from(speed.options, (option) => Number(option.value)), [...PLAYBACK_SPEEDS]);
+  for (const value of PLAYBACK_SPEEDS) {
+    speed.value = String(value);
+    speed.dispatchEvent(new window.Event("change") as unknown as Event);
+    assert.equal(video.playbackRate, value);
+    assert.equal(video.defaultPlaybackRate, value);
+    assert.equal(window.localStorage.getItem("abr-player:playback-speed"), String(value));
+  }
+  video.playbackRate = 1.25;
+  video.dispatchEvent(new window.Event("ratechange") as unknown as Event);
+  assert.equal(speed.value, "1.25");
+  window.happyDOM.abort();
+});
+
+function fullscreenPage(native: boolean) {
+  const state = page();
+  const shell = state.get("player-shell") as unknown as HTMLElement;
+  const surface = state.get("video-surface") as unknown as HTMLElement;
+  const button = state.get("fullscreen-toggle");
+  const video = state.get("video") as unknown as HTMLVideoElement;
+  const feedback = state.get("player-feedback");
+  let requests = 0;
+  Object.defineProperty(state.document, "fullscreenEnabled", { value: native, configurable: true });
+  Object.defineProperty(state.document, "fullscreenElement", { value: null, writable: true, configurable: true });
+  const change = (value: HTMLElement | null) => {
+    Object.defineProperty(state.document, "fullscreenElement", { value, writable: true, configurable: true });
+    state.document.dispatchEvent(new state.window.Event("fullscreenchange"));
+  };
+  shell.requestFullscreen = async () => { requests++; change(shell); };
+  state.document.exitFullscreen = async () => { change(null); };
+  surface.getBoundingClientRect = () => ({ top: 0, left: 0, bottom: 300, right: 500, width: 500, height: 300, x: 0, y: 0, toJSON() {} });
+  setupFullscreen(shell, surface, video, button as unknown as HTMLButtonElement, feedback as unknown as HTMLElement);
+  return { ...state, shell, surface, button, feedback, change, requests: () => requests };
+}
+
+test("fullscreen button, Escape and browser-initiated exit stay synchronized", async () => {
+  const state = fullscreenPage(true);
+  state.button.click();
+  await settle();
+  assert.equal(state.document.fullscreenElement, state.shell);
+  assert.equal(state.button.textContent, "Exit fullscreen");
+  state.document.dispatchEvent(new state.window.KeyboardEvent("keydown", { key: "Escape" }));
+  await settle();
+  assert.equal(state.document.fullscreenElement, null);
+  assert.equal(state.button.textContent, "Fullscreen");
+  state.button.click();
+  await settle();
+  state.change(null);
+  assert.equal(state.button.getAttribute("aria-pressed"), "false");
+  state.window.happyDOM.abort();
+});
+
+test("double-tap enters and exits fullscreen without a synthetic double-click reversing it", async () => {
+  const state = fullscreenPage(true);
+  function touch(type: string, time: number) {
+    const event = new state.window.PointerEvent(type, { pointerType: "touch", pointerId: 1, isPrimary: true, clientX: 100, clientY: 100 });
+    Object.defineProperty(event, "timeStamp", { value: time });
+    state.surface.dispatchEvent(event as unknown as Event);
+  }
+  touch("pointerdown", 100); touch("pointerup", 120);
+  touch("pointerdown", 240); touch("pointerup", 260);
+  await settle();
+  assert.equal(state.document.fullscreenElement, state.shell);
+  const synthetic = new state.window.MouseEvent("dblclick");
+  Object.defineProperty(synthetic, "timeStamp", { value: 270 });
+  state.surface.dispatchEvent(synthetic as unknown as Event);
+  await settle();
+  assert.equal(state.requests(), 1);
+  assert.equal(state.document.fullscreenElement, state.shell);
+  touch("pointerdown", 1000); touch("pointerup", 1020);
+  touch("pointerdown", 1140); touch("pointerup", 1160);
+  await settle();
+  assert.equal(state.document.fullscreenElement, null);
+  state.window.happyDOM.abort();
+});
+
+test("expanded-view fallback exits cleanly and fullscreen denial is reported", async () => {
+  const fallback = fullscreenPage(false);
+  fallback.button.click();
+  await settle();
+  assert.equal(fallback.shell.classList.contains("expanded-player"), true);
+  fallback.document.dispatchEvent(new fallback.window.KeyboardEvent("keydown", { key: "Escape" }));
+  await settle();
+  assert.equal(fallback.document.body.classList.contains("player-expanded"), false);
+  assert.equal(fallback.shell.classList.contains("expanded-player"), false);
+  fallback.window.happyDOM.abort();
+
+  const denied = fullscreenPage(true);
+  denied.shell.requestFullscreen = async () => { throw new Error("Denied"); };
+  denied.button.click();
+  await settle();
+  assert.match(denied.feedback.textContent, /could not be changed/);
+  assert.equal(denied.button.getAttribute("aria-pressed"), "false");
+  denied.window.happyDOM.abort();
+});

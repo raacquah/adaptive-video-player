@@ -1,0 +1,245 @@
+:root {
+  font-family: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--background);
+  color-scheme: light;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  --muted: #60706a;
+  --border: #ababab;
+  --accent: #000000;
+  --text: #18201d;
+  --background: #ffffff;
+  --field: #ffffff;
+  --subtle: #f4f4f4;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #ededed;
+  --background: #17191b;
+  --muted: #b4b8bc;
+  --border: #4a4e53;
+  --accent: #f1f1f1;
+  --field: #24272b;
+  --subtle: #1e2125;
+  --on-accent: #17191b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --text: #ededed;
+    --background: #17191b;
+    --muted: #b4b8bc;
+    --border: #4a4e53;
+    --accent: #f1f1f1;
+    --field: #24272b;
+    --subtle: #1e2125;
+    --on-accent: #17191b;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea { font: inherit; }
+
+.page {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 64px 32px 40px;
+}
+
+.page-header { display: flex; justify-content: space-between; align-items: start; gap: 24px; margin-bottom: 38px; }
+.theme-toggle { flex-shrink: 0; min-height: 44px; padding: 10px 15px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); color: var(--text); font-size: 13px; cursor: pointer; }
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+h1 {
+  font-family: "Radio Canada Big", "Onest", sans-serif;
+  margin: 0;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+}
+.title-dot { color: var(--accent); }
+.intro { margin: 16px 0 0; color: var(--muted); line-height: 1.6; }
+
+.player-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: start;
+}
+.video-panel { min-width: 0; }
+.video-library { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.video-library label { font-size: 13px; font-weight: 600; }
+.video-library select { min-width: 0; width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--field); }
+.catalog-status { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.catalog-status:empty { display: none; }
+.player-shell { overflow: hidden; border-radius: 12px; background: #15191b; color: #ededed; }
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #15231f;
+  touch-action: manipulation;
+}
+video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.video-placeholder {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  color: #b6c8bf;
+  background: radial-gradient(ellipse at center, #253d32 0%, #15231f 75%);
+}
+.play-symbol {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding-left: 3px;
+  border: 1px solid #52685c;
+  border-radius: 50%;
+  font-size: 19px;
+}
+.video-placeholder p { margin: 0; font-size: 13px; }
+.video-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.video-caption h2 { margin: 0; font-family: "Radio Canada Big", "Onest", sans-serif; font-size: 18px; color: var(--text); overflow-wrap: anywhere; }
+.video-caption p { margin: 0; }
+.video-description { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.details-editor { margin-top: 18px; font-size: 13px; }
+.details-editor summary { width: fit-content; padding: 10px 0; color: var(--accent); cursor: pointer; font-weight: 600; }
+.details-editor fieldset { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+.details-editor label { display: block; margin: 14px 0 7px; font-weight: 600; }
+.details-editor input, .details-editor textarea { display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--field); color: inherit; }
+.details-editor textarea { resize: vertical; }
+.details-help, .details-feedback { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.details-feedback:empty { display: none; }
+.details-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.details-actions button { min-height: 44px; padding: 10px 15px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer; }
+.details-save { background: var(--accent); color: var(--on-accent); }
+.details-reset { background: var(--field); color: inherit; }
+.details-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.player-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-top: 1px solid #3f454a; }
+.player-toolbar button, .player-toolbar select { min-height: 44px; border: 1px solid #63696e; border-radius: 7px; padding: 9px 12px; background: #282d32; color: #ededed; font-size: 12px; cursor: pointer; color-scheme: dark; }
+.player-toolbar button:hover { background: #3a4148; }
+.player-toolbar :focus-visible { outline-color: #ffffff; }
+.speed-control { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.player-feedback { margin: 0; padding: 0 14px 12px; color: #f3d1d1; font-size: 12px; line-height: 1.6; }
+.player-feedback:empty { display: none; }
+.player-shell:fullscreen, .player-shell.expanded-player { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 0; background: #0b0d0f; }
+.player-shell:fullscreen .video-frame, .player-shell.expanded-player .video-frame { flex: 1; min-height: 0; aspect-ratio: auto; }
+.player-shell:fullscreen .player-toolbar, .player-shell.expanded-player .player-toolbar { flex-shrink: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.player-shell.expanded-player { position: fixed; inset: 0; z-index: 1000; height: 100dvh; }
+body.player-expanded { overflow: hidden; }
+
+.controls { padding: 24px 0; }
+.controls h2 { margin: 0; font-family: "Radio Canada Big", "Onest", sans-serif; font-size: 24px; line-height: 1.2; letter-spacing: -0.025em; }
+.control-description { margin: 14px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+.mode-selector {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--subtle);
+}
+.mode-button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mode-button.selected { background: var(--field); color: var(--accent); box-shadow: 0 2px 3px #00000012; }
+.mode-button:disabled { cursor: not-allowed; }
+.mode-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mode-description { display: flex; gap: 9px; align-items: baseline; margin-top: 17px; }
+.mode-description p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.status-dot { flex: 0 0 6px; height: 6px; border-radius: 50%; background: #708f7c; }
+.controls-status { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+.measurements { margin-top: 48px; border-top: 1px solid var(--border); padding-top: 25px; }
+.section-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.section-heading h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.section-heading > span { font-size: 12px; color: var(--muted); }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 24px 0 0; }
+.metric { padding: 0 24px; border-left: 1px solid var(--border); }
+.metric:first-child { padding-left: 0; border-left: 0; }
+.metric dt { font-size: 12px; color: var(--muted); }
+.metric dd { margin: 12px 0; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
+.metric-unit { margin-left: 10px; color: var(--muted); font-size: 12px; }
+.metric .metric-description { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.intro, .control-description, .video-description, .details-help, .controls-status, .metric-description { font-family: "Pontano Sans", "Onest", sans-serif; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 850px) {
+  .page { padding: 36px 20px 28px; }
+  .page-header { margin-bottom: 26px; }
+  .player-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .controls { padding: 0; }
+  .controls h2 { font-size: 22px; }
+  .control-description { margin-bottom: 16px; }
+  .controls-status { margin-top: 16px; padding-top: 14px; }
+  .measurements { margin-top: 32px; }
+}
+
+@media (max-width: 540px) {
+  .page-header { flex-direction: column-reverse; gap: 22px; }
+  .theme-toggle { align-self: flex-end; }
+  .intro { font-size: 14px; }
+  .metrics { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+  .metric, .metric:first-child { padding: 18px 0; border: 0; border-bottom: 1px solid var(--border); }
+  .metric:last-child { padding-bottom: 0; border-bottom: 0; }
+  .metric dd { font-size: 28px; margin: 10px 0; }
+}
+
+/* Hero and compact glass header */
+.page { width: min(1320px, 100%); padding-inline: clamp(16px, 2.5vw, 28px); }
+.page-header h1 { font-size: clamp(36px, 5.4vw, 72px); background: linear-gradient(105deg, #b04483, #7654d6 48%, #167d9c); background-clip: text; -webkit-background-clip: text; color: transparent; }
+.compact-header { position: fixed; z-index: 20; top: 0; left: 0; right: 0; padding: 15px clamp(16px, 4vw, 48px); font-family: "Radio Canada Big", "Onest", sans-serif; font-size: 20px; font-weight: 650; background: var(--background); background: color-mix(in srgb, var(--background) 75%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid var(--border); transform: translateY(-110%); opacity: 0; visibility: hidden; transition: transform .28s ease, opacity .28s ease, visibility .28s; pointer-events: none; }
+.compact-header.visible { transform: translateY(0); opacity: 1; visibility: visible; }
+.page-footer { margin-top: 40px; padding: 20px 0 0; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+.page-footer a { color: inherit; }
+.timeline { padding: 8px 14px; flex-shrink: 0; }
+.seek-track { position: relative; height: 36px; }
+.seek-track::before, .buffered-track, .played-track { position: absolute; top: 15px; height: 6px; left: 0; border-radius: 4px; pointer-events: none; }
+.seek-track::before { content: ""; right: 0; background: #42474d; }
+.buffered-track { width: 100%; overflow: hidden; }
+.buffered-track span { position: absolute; height: 100%; background: #9299a2; }
+.played-track { width: 0; background: #e5b0ff; }
+.seek-track input { appearance: none; -webkit-appearance: none; position: absolute; inset: 0; width: 100%; height: 36px; margin: 0; background: transparent; cursor: pointer; }
+.seek-track input::-webkit-slider-runnable-track { background: transparent; }
+.seek-track input::-moz-range-track { background: transparent; }
+.seek-track input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.seek-track input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.seek-track input:disabled { cursor: default; opacity: .5; }
+.seek-track input:focus-visible { outline-color: #fff; }
+.timeline-times { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .compact-header { transition: none; } }

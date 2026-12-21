@@ -1,0 +1,8 @@
+{
+  "watch": ["frontend", "backend", "package.json"],
+  "ext": "ts,json,html,css",
+  "ignore": ["frontend/media/**", "dist/**"],
+  "exec": "npm run build && node dist/backend/server.js",
+  "signal": "SIGTERM",
+  "delay": 200
+}

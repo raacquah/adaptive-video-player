@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+
+# Local working notes and agent instructions are not part of the public project.
+.local/
+AGENTS.md
+
+# Keep original recordings out of Git. Prepared MP4 segments can be tracked.
+*.mov
+*.MOV

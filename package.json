@@ -1,0 +1,31 @@
+{
+  "name": "adaptive-video-player",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A browser video player for exploring quality and buffering under changing connection speeds.",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "nodemon",
+    "check": "tsc --project backend/tsconfig.json --noEmit && tsc --project frontend/tsconfig.json --noEmit",
+    "build:backend": "tsc --project backend/tsconfig.json",
+    "build:frontend": "tsc --project frontend/tsconfig.json",
+    "build": "npm run build:backend && npm run build:frontend",
+    "start": "node dist/backend/server.js",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "overrides": {
+    "nodemon": {
+      "minimatch": "11.0.20"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "happy-dom": "^21.0.4",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

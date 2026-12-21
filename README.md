@@ -1,5 +1,7 @@
 # Adaptive video player
 
+<img width="1192" height="798" alt="adaptive-video-player-homepage" src="https://github.com/user-attachments/assets/47f0ea40-e1e4-4f69-9c52-eceeb032af27" />
+
 A browser video player for testing how connection speed affects video quality and buffering.
 
 The interface supports a video collection, editable display details, light and dark themes, sound, playback speed and fullscreen controls. Video loading, adaptive playback and delivery limits are still being built; the player is currently empty and Auto/Manual are disabled.

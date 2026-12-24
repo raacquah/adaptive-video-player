@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
+import { serveMedia } from "./media.js";
 
 const portValue = process.env.PORT ?? "3000";
 const port = Number(portValue);
@@ -12,6 +14,7 @@ if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port < 1 || port > 65
 
 // Both development and production run dist/backend/server.js.
 const frontendDirectory = new URL("../../frontend/", import.meta.url);
+const mediaRoot = fileURLToPath(new URL("../../media/test", import.meta.url));
 const browserScriptsDirectory = new URL("../frontend/", import.meta.url);
 
 // Only these public files are served. Repository files are never request paths.
@@ -19,7 +22,8 @@ const pages = new Map([
   ["/", { file: new URL("index.html", frontendDirectory), contentType: "text/html; charset=utf-8" }],
   ["/styles.css", { file: new URL("styles.css", frontendDirectory), contentType: "text/css; charset=utf-8" }],
   ["/video-catalog.json", { file: new URL("video-catalog.json", frontendDirectory), contentType: "application/json; charset=utf-8" }],
-  ...["app", "video-details", "theme", "player-controls", "fullscreen"].map((name) => [
+  ["/vendor/hls.min.js", { file: new URL("../../node_modules/hls.js/dist/hls.min.js", import.meta.url), contentType: "text/javascript; charset=utf-8" }],
+  ...["app", "video-details", "theme", "player-controls", "fullscreen", "playback"].map((name) => [
     `/scripts/${name}.js`,
     { file: new URL(`${name}.js`, browserScriptsDirectory), contentType: "text/javascript; charset=utf-8" },
   ] as const),
@@ -49,6 +53,8 @@ const server = createServer(async (request, response) => {
     send(response, 405, "text/plain; charset=utf-8", "Method not allowed\n", false);
     return;
   }
+
+  if (await serveMedia(request, response, mediaRoot)) return;
 
   let pathname: string;
   try {

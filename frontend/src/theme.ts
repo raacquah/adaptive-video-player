@@ -12,7 +12,6 @@ export function setupTheme(button: HTMLButtonElement): void {
 
   function render(): void {
     document.documentElement.dataset.theme = theme;
-    button.textContent = theme === "dark" ? "Light mode" : "Dark mode";
     button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
     button.setAttribute("aria-pressed", String(theme === "dark"));
   }

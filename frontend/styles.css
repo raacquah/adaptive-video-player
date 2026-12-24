@@ -41,6 +41,10 @@
   }
 }
 
+:root, :root *, :root *::before, :root *::after {
+  transition: color 280ms ease, background-color 280ms ease, border-color 280ms ease, fill 280ms ease, stroke 280ms ease;
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, select, textarea { font: inherit; }
@@ -52,17 +56,25 @@ button, input, select, textarea { font: inherit; }
 }
 
 .page-header { display: flex; justify-content: space-between; align-items: start; gap: 24px; margin-bottom: 38px; }
-.theme-toggle { flex-shrink: 0; min-height: 44px; padding: 10px 15px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); color: var(--text); font-size: 13px; cursor: pointer; }
+.theme-toggle { display: grid; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #000; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.theme-toggle:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+:root[data-theme="dark"] .theme-toggle { color: #fff; }
+.theme-toggle-icon { display: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle[aria-pressed="false"] .theme-toggle-icon--moon,
+.theme-toggle[aria-pressed="true"] .theme-toggle-icon--sun { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .theme-toggle { color: #fff; }
+}
 .eyebrow {
   margin: 0 0 14px;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.20em;
   text-transform: uppercase;
 }
 h1 {
-  font-family: "Radio Canada Big", "Onest", sans-serif;
+  font-family: "Plus Jakarta Sans", "Onest", sans-serif;
   margin: 0;
   font-size: clamp(32px, 4vw, 48px);
   line-height: 1.12;
@@ -105,7 +117,12 @@ video { display: block; width: 100%; height: 100%; object-fit: contain; }
   color: #b6c8bf;
   background: radial-gradient(ellipse at center, #253d32 0%, #15231f 75%);
 }
+.video-placeholder[hidden] { display: none; }
 .play-symbol {
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
   display: grid;
   place-items: center;
   width: 60px;
@@ -115,6 +132,7 @@ video { display: block; width: 100%; height: 100%; object-fit: contain; }
   border-radius: 50%;
   font-size: 19px;
 }
+.play-symbol:disabled { cursor: default; }
 .video-placeholder p { margin: 0; font-size: 13px; }
 .video-caption {
   display: flex;
@@ -129,7 +147,11 @@ video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .video-caption p { margin: 0; }
 .video-description { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .details-editor { margin-top: 18px; font-size: 13px; }
-.details-editor summary { width: fit-content; padding: 10px 0; color: var(--accent); cursor: pointer; font-weight: 600; }
+.details-editor summary { display: flex; align-items: center; gap: 9px; width: fit-content; padding: 10px 0; color: var(--accent); cursor: pointer; font-weight: 600; list-style: none; transition: color 180ms ease; }
+.details-editor summary::-webkit-details-marker { display: none; }
+.details-editor summary::after { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; content: ""; transform: rotate(45deg) translateY(-2px); transition: transform 240ms cubic-bezier(.2, .8, .2, 1); }
+.details-editor[open] summary::after { transform: rotate(225deg) translateY(-2px); }
+.details-editor summary:hover { color: var(--text); }
 .details-editor fieldset { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
 .details-editor label { display: block; margin: 14px 0 7px; font-weight: 600; }
 .details-editor input, .details-editor textarea { display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--field); color: inherit; }
@@ -142,6 +164,22 @@ video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .details-reset { background: var(--field); color: inherit; }
 .details-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+  .details-editor { interpolate-size: allow-keywords; }
+  .details-editor::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 280ms cubic-bezier(.2, .8, .2, 1), opacity 180ms ease, content-visibility 280ms allow-discrete;
+  }
+  .details-editor[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details-editor summary, .details-editor summary::after { transition: none; }
+  .details-editor::details-content { transition: none; }
+}
 
 .player-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-top: 1px solid #3f454a; }
 .player-toolbar button, .player-toolbar select { min-height: 44px; border: 1px solid #63696e; border-radius: 7px; padding: 9px 12px; background: #282d32; color: #ededed; font-size: 12px; cursor: pointer; color-scheme: dark; }
@@ -222,8 +260,12 @@ body.player-expanded { overflow: hidden; }
 
 /* Hero and compact glass header */
 .page { width: min(1320px, 100%); padding-inline: clamp(16px, 2.5vw, 28px); }
-.page-header h1 { font-size: clamp(36px, 5.4vw, 72px); background: linear-gradient(105deg, #b04483, #7654d6 48%, #167d9c); background-clip: text; -webkit-background-clip: text; color: transparent; }
-.compact-header { position: fixed; z-index: 20; top: 0; left: 0; right: 0; padding: 15px clamp(16px, 4vw, 48px); font-family: "Radio Canada Big", "Onest", sans-serif; font-size: 20px; font-weight: 650; background: var(--background); background: color-mix(in srgb, var(--background) 75%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid var(--border); transform: translateY(-110%); opacity: 0; visibility: hidden; transition: transform .28s ease, opacity .28s ease, visibility .28s; pointer-events: none; }
+.page-header h1 { font-size: clamp(36px, 5.4vw, 72px); background: linear-gradient(105deg, #b04483, #7654d6 48%, #167d9c); background-clip: text; -webkit-background-clip: text; color: #000000; }
+:root[data-theme="dark"] .page-header h1 { background: none; color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .page-header h1 { background: none; color: #fff; }
+}
+.compact-header { position: fixed; z-index: 20; top: 0; left: 0; right: 0; padding: 15px clamp(16px, 4vw, 48px); font-family: "Plus Jakarta Sans", "Onest", sans-serif; font-size: 20px; font-weight: 650; background: var(--background); background: color-mix(in srgb, var(--background) 75%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid var(--border); transform: translateY(-110%); opacity: 0; visibility: hidden; transition: transform .28s ease, opacity .28s ease, visibility .28s; pointer-events: none; }
 .compact-header.visible { transform: translateY(0); opacity: 1; visibility: visible; }
 .page-footer { margin-top: 40px; padding: 20px 0 0; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
 .page-footer a { color: inherit; }
@@ -242,4 +284,7 @@ body.player-expanded { overflow: hidden; }
 .seek-track input:disabled { cursor: default; opacity: .5; }
 .seek-track input:focus-visible { outline-color: #fff; }
 .timeline-times { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .compact-header { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  :root, :root *, :root *::before, :root *::after { transition-duration: 0ms; }
+  .compact-header { transition: none; }
+}

@@ -2,6 +2,7 @@ import { normalizeDetails, parseCatalog, readDetails, resetDetails, saveDetails 
 import type { DetailsStorage, DisplayDetails, VideoEntry } from "./video-details.js";
 import { setupTheme } from "./theme.js";
 import { setupTimeline, setupPlaybackControls } from "./player-controls.js";
+import { setupPlayback } from "./playback.js";
 import { setupFullscreen } from "./fullscreen.js";
 
 function element<T extends HTMLElement>(id: string): T {
@@ -18,6 +19,10 @@ function createVideoOption(label: string, value: string): HTMLOptionElement {
 }
 
 const video = element<HTMLVideoElement>("video");
+const playButton = element<HTMLButtonElement>("play-video");
+const playback = setupPlayback(video, playButton, element("video-placeholder"), element("video-status"),
+  (window as Window & { Hls?: typeof import("hls.js").default }).Hls);
+window.addEventListener("pagehide", () => playback.select(current?.playlistUrl ?? null));
 setupTimeline(video, element<HTMLInputElement>("seek-bar"), element("buffered-track"), element("played-track"), element("played-time"), element("total-time"));
 const compactHeader = element("compact-header");
 const hero = document.querySelector(".page-header")!;
@@ -89,6 +94,7 @@ function renderMetadata(): void {
 
 selector.addEventListener("change", () => {
   current = catalog.find((entry) => entry.id === selector.value);
+  playback.select(current?.playlistUrl ?? null);
   feedback.textContent = "";
   renderDetails();
   renderMetadata();
@@ -134,6 +140,8 @@ async function loadCatalog(): Promise<void> {
     }
     for (const entry of catalog) selector.add(createVideoOption(detailsFor(entry).title, entry.id));
     selector.value = current.id;
+    playback.select(current.playlistUrl);
+    playButton.disabled = false;
     selector.disabled = false;
     fields.disabled = false;
     catalogStatus.textContent = "";

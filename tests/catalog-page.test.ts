@@ -19,7 +19,7 @@ test("the page loads a replaceable catalog, saves safe labels per video and rest
       calls.push(url);
       return new Response(JSON.stringify([
         { id: "alpha", title: "First default", description: "First notes", playlistUrl: null },
-        { id: "beta", title: "Second default", description: "", playlistUrl: null },
+        { id: "beta", title: "Second default", description: "", playlistUrl: "/media/test/second/master.m3u8" },
       ]), { headers: { "Content-Type": "application/json" } });
     }, configurable: true, writable: true },
   });
@@ -43,6 +43,9 @@ test("the page loads a replaceable catalog, saves safe labels per video and rest
     selector.value = "beta";
     selector.dispatchEvent(new window.Event("change") as unknown as Event);
     assert.equal(get("video-title").textContent, "Second default");
+    assert.equal(get("video-status").textContent, "Ready to play");
+    assert.equal(get("video").getAttribute("src"), null);
+    assert.deepEqual(calls, ["/video-catalog.json"]);
     selector.value = "alpha";
     selector.dispatchEvent(new window.Event("change") as unknown as Event);
     assert.equal(get("video-description").textContent, "Personal notes");

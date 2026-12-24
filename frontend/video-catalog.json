@@ -1,8 +1,14 @@
 [
   {
     "id": "video-1",
-    "title": "Untitled video",
+    "title": "Owner video",
     "description": "",
-    "playlistUrl": null
+    "playlistUrl": "/media/test/owner-video/master.m3u8"
+  },
+  {
+    "id": "synthetic-motion",
+    "title": "Synthetic HLS test pattern",
+    "description": "A silent, generated test pattern with 360p and 720p renditions",
+    "playlistUrl": "/media/test/synthetic-motion/master.m3u8"
   }
 ]

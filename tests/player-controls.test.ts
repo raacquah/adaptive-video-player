@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Window } from "happy-dom";
-import { setupPlaybackControls, PLAYBACK_SPEEDS } from "../frontend/src/player-controls.js";
+import { setupPlaybackControls, setupTimeline, formatPlaybackTime, PLAYBACK_SPEEDS } from "../frontend/src/player-controls.js";
 import { setupTheme } from "../frontend/src/theme.js";
 import { setupFullscreen } from "../frontend/src/fullscreen.js";
 
@@ -25,10 +25,12 @@ test("theme choice is restored and toggled independently from system preference"
   const button = get("theme-toggle");
   setupTheme(button as unknown as HTMLButtonElement);
   assert.equal(document.documentElement.dataset.theme, "dark");
+  assert.equal(button.getAttribute("aria-label"), "Switch to light mode");
   button.click();
   assert.equal(document.documentElement.dataset.theme, "light");
   assert.equal(window.localStorage.getItem("abr-player:theme"), "light");
   assert.equal(button.getAttribute("aria-pressed"), "false");
+  assert.equal(button.getAttribute("aria-label"), "Switch to dark mode");
   window.happyDOM.abort();
 });
 
@@ -143,4 +145,55 @@ test("expanded-view fallback exits cleanly and fullscreen denial is reported", a
   assert.match(denied.feedback.textContent, /could not be changed/);
   assert.equal(denied.button.getAttribute("aria-pressed"), "false");
   denied.window.happyDOM.abort();
+});
+
+test("timeline handles unknown duration, disjoint buffered ranges, seeking and source reset", async () => {
+  const window = new Window();
+  try {
+    const create = <T extends HTMLElement>(tag: string) => window.document.createElement(tag) as unknown as T;
+    const video = create<HTMLVideoElement>("video");
+    const seek = create<HTMLInputElement>("input");
+    seek.type = "range";
+    seek.min = "0";
+    seek.step = "any";
+    const buffered = create("div");
+    const played = create("div");
+    const elapsed = create("span");
+    const total = create("span");
+    let duration = Infinity;
+    Object.defineProperties(video, {
+      duration: { get: () => duration },
+      buffered: { value: { length: 2, start: (i: number) => [0, 6][i], end: (i: number) => [4, 12][i] } },
+    });
+    const emit = (event: string) => video.dispatchEvent(new window.Event(event) as unknown as Event);
+
+    setupTimeline(video, seek, buffered, played, elapsed, total);
+    assert.equal(seek.disabled, true);
+    assert.equal(total.textContent, "0:00");
+    assert.equal(buffered.childElementCount, 0);
+    duration = 10;
+    emit("loadedmetadata");
+    assert.equal(seek.disabled, false);
+    assert.equal(total.textContent, "0:10");
+    assert.equal(buffered.childElementCount, 2);
+    const secondRange = buffered.children[1] as HTMLElement;
+    assert.equal(secondRange.style.left, "60%");
+    assert.equal(secondRange.style.width, "40%");
+    seek.value = "5.5";
+    seek.dispatchEvent(new window.Event("input") as unknown as Event);
+    assert.equal(video.currentTime, 5.5);
+    assert.equal(elapsed.textContent, "0:05");
+    assert(Math.abs(Number.parseFloat(played.style.width) - 55) < 0.001);
+    duration = NaN;
+    emit("emptied");
+    assert.equal(seek.disabled, true);
+    assert.equal(elapsed.textContent, "0:00");
+    assert.equal(total.textContent, "0:00");
+    assert.equal(played.style.width, "0%");
+    assert.equal(buffered.childElementCount, 0);
+    assert.equal(formatPlaybackTime(-2), "0:00");
+    assert.equal(formatPlaybackTime(3661.8), "1:01:01");
+  } finally {
+    await window.happyDOM.abort();
+  }
 });

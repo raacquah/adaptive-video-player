@@ -14,7 +14,7 @@
     "build:frontend": "tsc --project frontend/tsconfig.json",
     "build": "npm run build:backend && npm run build:frontend",
     "start": "node dist/backend/server.js",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "overrides": {
     "nodemon": {
@@ -27,5 +27,8 @@
     "nodemon": "^3.1.14",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "hls.js": "1.7.5"
   }
 }

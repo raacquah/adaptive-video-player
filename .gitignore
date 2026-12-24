@@ -17,3 +17,11 @@ AGENTS.md
 # Keep original recordings out of Git. Prepared MP4 segments can be tracked.
 *.mov
 *.MOV
+
+# Reproducible synthetic fixture and its generation scratch files.
+/media/test/synthetic-motion/
+/media/test/.synthetic-motion.*/
+
+# Local owner-video package until its publication and storage are decided.
+/media/test/owner-video/
+/media/test/.owner-video.*/

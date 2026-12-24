@@ -9,8 +9,9 @@
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;family=Pontano+Sans:wght@400;500;600&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400..700&amp;family=Pontano+Sans:wght@400;500;600&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/vendor/hls.min.js"></script>
     <script type="module" src="/scripts/app.js"></script>
   </head>
   <body>
@@ -22,7 +23,15 @@
         <h1>Adaptive Video Player<span class="title-dot"></span></h1>
         <p class="intro">See how connection speed changes what you watch</p>
         </div>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+          <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
+          </svg>
+          <svg class="theme-toggle-icon theme-toggle-icon--sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+          </svg>
+        </button>
       </header>
 
       <section class="player-layout" aria-label="Video and delivery controls">
@@ -36,10 +45,10 @@
           <p class="catalog-status" id="catalog-status" role="status"></p>
           <div class="player-shell" id="player-shell">
             <div class="video-frame" id="video-surface">
-              <video id="video" aria-label="Video" aria-describedby="video-status" preload="none" playsinline controls muted></video>
-              <div class="video-placeholder">
-                <span class="play-symbol" aria-hidden="true">&#9654;</span>
-                <p id="video-status">No video loaded</p>
+              <video id="video" aria-label="Video" aria-describedby="video-status" preload="none" playsinline muted></video>
+              <div class="video-placeholder" id="video-placeholder">
+                <button class="play-symbol" id="play-video" type="button" aria-label="Play" disabled>&#9654;</button>
+                <p id="video-status" role="status">No video loaded</p>
               </div>
             </div>
             <div class="timeline" role="group" aria-label="Playback timeline">
@@ -104,9 +113,9 @@
           </div>
           <div class="mode-description">
             <!-- <span class="status-dot" aria-hidden="true"></span> -->
-            <p>Auto uses your available connection speed</p>
+            <!-- <p>Auto uses your available connection speed</p> -->
           </div>
-          <p class="controls-status" id="controls-status">Controls become available when a video is loaded</p>
+          <!-- <p class="controls-status" id="controls-status">Controls become available when a video is loaded</p> -->
         </aside>
       </section>
 

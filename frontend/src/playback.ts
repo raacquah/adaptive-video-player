@@ -1,0 +1,112 @@
+import type Hls from "hls.js";
+
+type HlsConstructor = typeof Hls;
+
+type Session = {
+  engine?: Hls;
+  pending: boolean;
+  onError: () => void;
+};
+
+export function setupPlayback(
+  video: HTMLVideoElement,
+  playButton: HTMLButtonElement,
+  placeholder: HTMLElement,
+  status: HTMLElement,
+  hls: HlsConstructor | undefined,
+) {
+  let source: string | null = null;
+  let session: Session | undefined;
+
+  function reset(message: string): void {
+    const previous = session;
+    session = undefined;
+    if (previous) {
+      video.removeEventListener("error", previous.onError);
+      video.pause();
+      previous.engine?.destroy();
+      video.removeAttribute("src");
+      video.load();
+    }
+    video.controls = false;
+    placeholder.hidden = false;
+    status.textContent = message;
+  }
+
+  function select(playlistUrl: string | null): void {
+    source = playlistUrl;
+    reset(source ? "Ready to play" : "No video loaded");
+  }
+
+  async function play(): Promise<void> {
+    if (session?.pending) return;
+    if (!source) {
+      status.textContent = "No video loaded";
+      return;
+    }
+    // Catalog sources are owner-managed, same-origin media routes.
+    if (!/^\/media\/test\/(?:[\w-]+\/)*[\w-]+\.m3u8$/.test(source)) {
+      status.textContent = "This video has an invalid playlist URL";
+      return;
+    }
+    const native = Boolean(video.canPlayType("application/vnd.apple.mpegurl"));
+    // Prefer native HLS on devices with native HLS and no regular MediaSource.
+    const engine = native && typeof MediaSource === "undefined"
+      ? undefined
+      : hls?.isSupported() ? hls : undefined;
+    if (!session && !engine && !native) {
+      status.textContent = "HLS playback is unavailable in this browser";
+      return;
+    }
+
+    const active: Session = session ?? {
+      pending: false,
+      onError() {
+        if (session === active) reset("Could not load this video. Press Play to try again");
+      },
+    };
+    const starting = !session;
+    session = active;
+    active.pending = true;
+    status.textContent = "Loading video…";
+
+    try {
+      if (starting) {
+        video.addEventListener("error", active.onError);
+        if (engine) {
+          active.engine = new engine();
+          active.engine.on(engine.Events.ERROR, (_event, data) => {
+            if (data.fatal) active.onError();
+          });
+          active.engine.loadSource(source);
+          if (session !== active) return;
+          active.engine.attachMedia(video);
+        } else {
+          video.src = source;
+        }
+      }
+
+      if (session !== active) return;
+      await video.play();
+      if (session !== active) return;
+      video.controls = true;
+      const moveFocus = video.ownerDocument.activeElement === playButton;
+      status.textContent = "";
+      placeholder.hidden = true;
+      if (moveFocus) video.focus({ preventScroll: true });
+    } catch (error) {
+      if (session !== active) return;
+      if (error instanceof Error && error.name === "NotAllowedError") {
+        status.textContent = "Playback was blocked. Press Play to try again";
+      } else {
+        active.onError();
+      }
+    } finally {
+      active.pending = false;
+    }
+  }
+
+  video.controls = false;
+  playButton.addEventListener("click", () => { void play(); });
+  return { select };
+}

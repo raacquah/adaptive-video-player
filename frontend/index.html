@@ -7,6 +7,22 @@
     <meta name="color-scheme" content="light dark" />
     <title>Adaptive video player</title>
     <link rel="icon" href="data:," />
+    <script id="theme-bootstrap">
+      (() => {
+        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        try {
+          const preferences = window.localStorage;
+          const savedTheme = preferences.getItem("abr-player:theme");
+          const root = document.documentElement;
+          root.dataset.theme =
+            savedTheme === "light" || savedTheme === "dark" ? savedTheme : systemTheme;
+          root.dataset.deliveryMode = preferences.getItem("abr-player:delivery-mode") === "manual" ? "manual" : "auto";
+        } catch {
+          document.documentElement.dataset.theme = systemTheme;
+          document.documentElement.dataset.deliveryMode = "auto";
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400..700&amp;family=Pontano+Sans:wght@400;500;600&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
@@ -15,7 +31,18 @@
     <script type="module" src="/scripts/app.js"></script>
   </head>
   <body>
-    <div class="compact-header" id="compact-header" aria-hidden="true">Adaptive Video Player</div>
+    <div class="compact-header" id="compact-header" aria-hidden="true">
+      <span>Adaptive Video Player</span>
+      <button class="theme-toggle" id="compact-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" disabled>
+        <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
+        </svg>
+        <svg class="theme-toggle-icon theme-toggle-icon--sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+        </svg>
+      </button>
+    </div>
     <main class="page">
       <header class="page-header">
         <div>
@@ -108,37 +135,40 @@
           <h2 id="controls-title">Choose your conditions</h2>
           <p class="control-description">Use your connection as it is, or limit how quickly video arrives</p>
           <div class="mode-selector" role="group" aria-label="Delivery mode" aria-describedby="controls-status">
-            <button class="mode-button selected" type="button" aria-pressed="true" disabled>Auto</button>
-            <button class="mode-button" type="button" aria-pressed="false" disabled>Manual</button>
+            <button id="delivery-auto" class="mode-button" type="button" aria-pressed="false" disabled>Auto</button>
+            <button id="delivery-manual" class="mode-button" type="button" aria-pressed="false" disabled>Manual</button>
           </div>
-          <div class="mode-description">
-            <!-- <span class="status-dot" aria-hidden="true"></span> -->
-            <!-- <p>Auto uses your available connection speed</p> -->
+          <div class="delivery-settings" id="delivery-settings" aria-hidden="true" inert>
+            <div class="delivery-settings-content">
+              <label for="delivery-limit">Bandwidth limit</label>
+              <output id="delivery-value" for="delivery-limit">1.5 Mbps</output>
+              <input id="delivery-limit" type="range" min="500" max="5000" step="250" value="1500" aria-describedby="delivery-value" />
+            </div>
           </div>
-          <!-- <p class="controls-status" id="controls-status">Controls become available when a video is loaded</p> -->
+          <p class="controls-status" id="controls-status" role="status">Select a video to change delivery conditions.</p>
         </aside>
       </section>
 
       <section class="measurements" aria-labelledby="measurements-title">
         <div class="section-heading">
           <h2 id="measurements-title">Playback measurements</h2>
-          <span>Waiting for playback</span>
+          <span id="measurements-status">Waiting for playback</span>
         </div>
         <dl class="metrics">
           <div class="metric">
             <dt>Video resolution</dt>
-            <dd><span aria-hidden="true">&mdash;</span><span class="sr-only">Not available</span></dd>
-            <dd class="metric-description">Currently displaying in media player</dd>
+            <dd id="measured-resolution">&mdash;</dd>
+            <dd class="metric-description">Dimensions of the video frame</dd>
           </div>
           <div class="metric">
             <dt>Buffered video</dt>
-            <dd><span aria-hidden="true">&mdash;</span><span class="sr-only">Not available</span><span class="metric-unit">seconds</span></dd>
-            <dd class="metric-description">Video downloaded ahead of playback</dd>
+            <dd><span id="measured-buffer">&mdash;</span><span class="metric-unit">seconds</span></dd>
+            <dd class="metric-description">Continuous video available ahead of playback</dd>
           </div>
           <div class="metric">
             <dt>Recent download speed</dt>
-            <dd><span aria-hidden="true">&mdash;</span><span class="sr-only">Not available</span><span class="metric-unit">Mbps</span></dd>
-            <dd class="metric-description">Measured video delivery rate</dd>
+            <dd><span id="measured-rate">&mdash;</span><span class="metric-unit">Mbps</span></dd>
+            <dd class="metric-description" id="measured-rate-description">Last completed video segment</dd>
           </div>
         </dl>
       </section>

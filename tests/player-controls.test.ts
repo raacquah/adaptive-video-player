@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { Window } from "happy-dom";
 import { setupPlaybackControls, setupTimeline, formatPlaybackTime, PLAYBACK_SPEEDS } from "../frontend/src/player-controls.js";
 import { setupTheme } from "../frontend/src/theme.js";
@@ -8,6 +9,23 @@ import { setupFullscreen } from "../frontend/src/fullscreen.js";
 
 const html = readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8");
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test("saved theme is applied before the page stylesheet loads", () => {
+  const bootstrap = html.match(/<script id="theme-bootstrap">([\s\S]*?)<\/script>/);
+  assert.ok(bootstrap);
+  assert.ok(html.indexOf('<script id="theme-bootstrap">') < html.indexOf('<link rel="stylesheet" href="/styles.css"'));
+
+  const root = { dataset: {} as Record<string, string> };
+  runInNewContext(bootstrap[1], {
+    document: { documentElement: root },
+    window: {
+      localStorage: { getItem: (key: string) => key === "abr-player:theme" ? "dark" : "manual" },
+      matchMedia: () => ({ matches: false }),
+    },
+  });
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(root.dataset.deliveryMode, "manual");
+});
 
 function page() {
   const window = new Window({
@@ -22,15 +40,22 @@ function page() {
 test("theme choice is restored and toggled independently from system preference", () => {
   const { window, document, get } = page();
   window.localStorage.setItem("abr-player:theme", "dark");
-  const button = get("theme-toggle");
-  setupTheme(button as unknown as HTMLButtonElement);
+  const button = get("theme-toggle") as unknown as HTMLButtonElement;
+  const compactButton = get("compact-theme-toggle") as unknown as HTMLButtonElement;
+  compactButton.disabled = false;
+  setupTheme(button, compactButton);
   assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(button.getAttribute("aria-label"), "Switch to light mode");
-  button.click();
+  assert.equal(compactButton.getAttribute("aria-label"), "Switch to light mode");
+  compactButton.click();
   assert.equal(document.documentElement.dataset.theme, "light");
   assert.equal(window.localStorage.getItem("abr-player:theme"), "light");
   assert.equal(button.getAttribute("aria-pressed"), "false");
   assert.equal(button.getAttribute("aria-label"), "Switch to dark mode");
+  assert.equal(compactButton.getAttribute("aria-pressed"), "false");
+  button.click();
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  assert.equal(compactButton.getAttribute("aria-pressed"), "true");
   window.happyDOM.abort();
 });
 

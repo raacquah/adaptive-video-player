@@ -4,6 +4,8 @@ import type { FileHandle } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { deliveryChunkSize } from "./bandwidth.js";
+import type { BandwidthBudget } from "./bandwidth.js";
 
 const mediaPrefix = "/media/test/";
 const mediaPath = /^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(m3u8|mp4|m4s)$/;
@@ -26,9 +28,10 @@ export async function serveMedia(
   request: IncomingMessage,
   response: ServerResponse,
   root: string,
+  delivery?: { pathname: string; budget: BandwidthBudget; signal: AbortSignal },
 ): Promise<boolean> {
   // Match the raw path before URL normalization can collapse dot segments.
-  const pathname = request.url?.split("?", 1)[0] ?? "";
+  const pathname = delivery?.pathname ?? request.url?.split("?", 1)[0] ?? "";
   if (!pathname.startsWith(mediaPrefix)) return false;
 
   const headOnly = request.method === "HEAD";
@@ -58,6 +61,10 @@ export async function serveMedia(
     const info = await file.stat();
     if (!info.isFile()) return notFound();
     if (response.destroyed) return true;
+    if (delivery?.signal.aborted) {
+      response.destroy();
+      return true;
+    }
     const range = headOnly || request.headers["if-range"] ? undefined : byteRange(request.headers.range, info.size);
     const headers = {
       "Content-Type": contentType,
@@ -78,7 +85,28 @@ export async function serveMedia(
     else {
       const stream = file.createReadStream({ ...range, highWaterMark: 64 * 1024 });
       // Pipeline propagates backpressure and destroys the reader on disconnect.
-      await pipeline(stream, response);
+      if (delivery) {
+        const disconnected = new AbortController();
+        const onClose = () => disconnected.abort();
+        const signal = AbortSignal.any([delivery.signal, disconnected.signal]);
+        response.once("close", onClose);
+        try {
+          await pipeline(stream, async function* (source) {
+            for await (const value of source) {
+              const data = value as Buffer;
+              for (let offset = 0; offset < data.length; offset += deliveryChunkSize) {
+                const chunk = data.subarray(offset, offset + deliveryChunkSize);
+                await delivery.budget.take(chunk.length, signal);
+                yield chunk;
+              }
+            }
+          }, response, { signal });
+        } finally {
+          response.removeListener("close", onClose);
+        }
+      } else {
+        await pipeline(stream, response);
+      }
     }
   } catch (error) {
     if (response.destroyed) return true;

@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { Window } from "happy-dom";
+import { setupDeliveryControls } from "../frontend/src/delivery-controls.ts";
+
+test("delivery controls serialize updates and preserve the selected condition across source changes", async (t) => {
+  const window = new Window({
+    settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+  });
+  window.document.write(readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8"));
+  const originalFetch = globalThis.fetch;
+  t.after(async () => {
+    globalThis.fetch = originalFetch;
+    await window.happyDOM.abort();
+  });
+
+  const calls: { url: string; method: string | undefined; response: PromiseWithResolvers<Response> }[] = [];
+  globalThis.fetch = async (url, options) => {
+    const response = Promise.withResolvers<Response>();
+    calls.push({ url: String(url), method: options?.method, response });
+    return response.promise;
+  };
+  const get = <T extends HTMLElement>(id: string) => window.document.getElementById(id) as unknown as T;
+  const auto = get<HTMLButtonElement>("delivery-auto");
+  const manual = get<HTMLButtonElement>("delivery-manual");
+  const slider = get<HTMLInputElement>("delivery-limit");
+  const settings = get("delivery-settings");
+  const controls = setupDeliveryControls(auto, manual, settings, slider, get("delivery-value"), get("controls-status"));
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.equal(auto.disabled, true);
+  const source = "/media/test/example/master.m3u8";
+  controls.select(true);
+  const scoped = controls.open(source);
+  const path = scoped.slice(0, -source.length - 2);
+  assert.match(path, /^\/delivery\/[a-f0-9]{32}$/);
+  assert.equal(auto.getAttribute("aria-pressed"), "true");
+  assert.equal(settings.getAttribute("aria-hidden"), "true");
+  assert.equal(calls.length, 0);
+
+  manual.click();
+  assert.equal(settings.getAttribute("aria-hidden"), "false");
+  assert.equal(settings.inert, false);
+  assert.equal(calls[0].url, `${path}/cap?kbps=1500`);
+  for (const value of ["750", "1000"]) {
+    slider.value = value;
+    slider.dispatchEvent(new window.Event("input") as unknown as Event);
+  }
+  assert.equal(calls.length, 1);
+  calls[0].response.resolve(new Response(null, { status: 204 }));
+  await settle();
+  assert.equal(calls[1].url, `${path}/cap?kbps=1000`);
+  assert.equal(slider.getAttribute("aria-valuetext"), "1 Mbps");
+
+  controls.close();
+  controls.select(false);
+  assert.equal(auto.disabled, true);
+  controls.select(true);
+  manual.click();
+  const next = controls.open(source);
+  assert.notEqual(next, scoped);
+  assert.match(next, /\/1000\/media\/test\//);
+  assert.equal(manual.getAttribute("aria-pressed"), "true");
+  calls[1].response.resolve(new Response(null, { status: 204 }));
+  await settle();
+  assert.equal(calls[2].method, "DELETE");
+  assert.equal(calls[2].url, `${path}/cap`);
+  calls[2].response.resolve(new Response(null, { status: 204 }));
+  assert.equal(settings.getAttribute("aria-hidden"), "false");
+});
+
+test("delivery mode and manual limit are restored after a page reload", async (t) => {
+  const createWindow = () => new Window({
+    url: "http://localhost:3000",
+    settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+  });
+  const windows: Window[] = [];
+  t.after(async () => { await Promise.all(windows.map((window) => window.happyDOM.abort())); });
+
+  function controlsFor(window: Window) {
+    window.document.write(readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8"));
+    const get = <T extends HTMLElement>(id: string) => window.document.getElementById(id) as unknown as T;
+    const auto = get<HTMLButtonElement>("delivery-auto");
+    const manual = get<HTMLButtonElement>("delivery-manual");
+    const slider = get<HTMLInputElement>("delivery-limit");
+    const settings = get("delivery-settings");
+    const controls = setupDeliveryControls(auto, manual, settings, slider, get("delivery-value"), get("controls-status"));
+    return { auto, manual, slider, settings, controls };
+  }
+
+  const firstWindow = createWindow();
+  windows.push(firstWindow);
+  const first = controlsFor(firstWindow);
+  first.controls.select(true);
+  first.manual.click();
+  first.slider.value = "1000";
+  first.slider.dispatchEvent(new firstWindow.Event("input") as unknown as Event);
+  assert.equal(firstWindow.localStorage.getItem("abr-player:delivery-mode"), "manual");
+  assert.equal(firstWindow.localStorage.getItem("abr-player:delivery-limit"), "1000");
+
+  const manualWindow = createWindow();
+  windows.push(manualWindow);
+  manualWindow.localStorage.setItem("abr-player:delivery-mode", firstWindow.localStorage.getItem("abr-player:delivery-mode")!);
+  manualWindow.localStorage.setItem("abr-player:delivery-limit", firstWindow.localStorage.getItem("abr-player:delivery-limit")!);
+  const manualState = controlsFor(manualWindow);
+  manualState.controls.select(true);
+  assert.equal(manualState.manual.getAttribute("aria-pressed"), "true");
+  assert.equal(manualState.settings.getAttribute("aria-hidden"), "false");
+  assert.equal(manualState.settings.inert, false);
+  assert.equal(manualState.slider.value, "1000");
+  assert.match(manualState.controls.open("/media/test/example/master.m3u8"), /\/1000\/media\/test\//);
+
+  first.auto.click();
+  assert.equal(firstWindow.localStorage.getItem("abr-player:delivery-mode"), "auto");
+
+  const autoWindow = createWindow();
+  windows.push(autoWindow);
+  autoWindow.localStorage.setItem("abr-player:delivery-mode", firstWindow.localStorage.getItem("abr-player:delivery-mode")!);
+  autoWindow.localStorage.setItem("abr-player:delivery-limit", firstWindow.localStorage.getItem("abr-player:delivery-limit")!);
+  const autoState = controlsFor(autoWindow);
+  assert.equal(autoState.auto.getAttribute("aria-pressed"), "true");
+  assert.equal(autoState.manual.getAttribute("aria-pressed"), "false");
+  assert.equal(autoState.settings.getAttribute("aria-hidden"), "true");
+  assert.equal(autoState.settings.inert, true);
+});

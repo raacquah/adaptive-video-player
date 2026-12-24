@@ -2,7 +2,7 @@
 
 A browser video player for testing how connection speed affects video quality and buffering.
 
-Play a generated two-rendition HLS stream and inspect its seek timeline and buffered ranges. The player also supports editable display details, light and dark themes, mute, playback speed and fullscreen. Delivery limits and live measurements are planned.
+Play a generated two-rendition HLS stream and inspect its seek timeline and buffered ranges. The player also supports editable display details, light and dark themes, mute, playback speed and fullscreen. Auto and Manual control server delivery speed. The player shows frame dimensions, buffered seconds ahead and the latest measured segment download rate.
 
 ## Project layout
 
@@ -15,6 +15,8 @@ frontend/
     app.ts                Connects the page, catalog and controls
     video-details.ts      Catalog validation and personal display details
     playback.ts           HLS selection, startup and cleanup
+    playback-measurements.ts  Frame dimensions, buffering and segment rate
+    delivery-controls.ts  Auto/Manual mode and bandwidth slider
     player-controls.ts    Timeline, sound and playback speed
     fullscreen.ts         Fullscreen buttons and gestures
     theme.ts              Light/dark preference
@@ -22,6 +24,8 @@ frontend/
 backend/
   server.ts               Explicit public routes and health endpoint
   media.ts                Scoped media delivery and byte ranges
+  delivery.ts             Playback sessions and rate updates
+  bandwidth.ts            Shared byte budget and FIFO scheduling
   tsconfig.json           Server TypeScript settings
 scripts/                  Synthetic and owner media preparation
 tests/                    DOM, playback lifecycle and HTTP checks
@@ -87,16 +91,28 @@ The script converts the HLG base layer to SDR BT.709 and produces silent 360p, 5
 
 The page uses Onest for controls, Radio Canada Big for headings and Pontano Sans for supporting text, loaded through Google Fonts with local/system fallbacks.
 
+## Delivery conditions
+
+Auto starts without a server cap. Select **Manual** to set a limit from 0.5 to 5 Mbps. You can set it before Play to limit the first request or adjust it during playback. The server updates the shared byte budget for all requests in that session while the player keeps the same source, position and buffer.
+
+The player scopes the playlist URL to the playback session, so relative playlist, init and segment URLs stay in the same session in both hls.js and native HLS. A FIFO queue grants chunks of at most 16 KiB under one aggregate rate. Each transfer respects HTTP backpressure and removes its pending work on disconnect. Idle session settings expire after 30 minutes. A new request after expiry uses the initial mode encoded in the playback URL.
+
 ## Playback and verification
 
 Choose **Synthetic HLS test pattern** and press **Play**. The 10-second silent H.264 SDR fixture has 360p and 720p variants with five aligned two-second fMP4 segments per variant. hls.js handles adaptive selection on supported Media Source browsers. Native HLS is preferred on browsers that offer it without regular Media Source support and used as a fallback where hls.js is unsupported. Native playback and diagnostics depend on the browser.
 
 Selecting a different video stops the current stream and clears the timeline. Each selection waits for Play before requesting media. The server streams files with bounded reads and supports GET, HEAD and single byte ranges. The compiled browser modules and the local hls.js bundle have explicit asset routes.
 
-`npm test` covers the catalog, timeline and player controls using a DOM simulator, exercises the mocked playback lifecycle, and sends real HTTP requests to test media delivery and cancellation. FFprobe verified the fixture's codec, color tags, durations and aligned keyframes. FFmpeg decoded both renditions over the local HTTP server.
+`npm test` covers the catalog, timeline and player controls using a DOM simulator, exercises the mocked playback lifecycle, and sends real HTTP requests to test media delivery, aggregate limits, concurrent session isolation, live limit changes and cancellation. FFprobe verified the fixture's codec, color tags, durations and aligned keyframes. FFmpeg decoded both renditions over the local HTTP server.
 
 For a browser check, open the Network panel and filter for `/media/test/`. Select the fixture and confirm the panel stays empty until Play. After playback starts, check duration, seeking, buffer display, pause/resume, speed, mute and fullscreen. Select another entry and check that playback resets and a new selection waits for Play. The fixture is silent. Physical iPhone Safari playback and sustained quality switching under controlled bandwidth require separate checks.
 
+## Live measurements
+
+Resolution comes from frames submitted for display, with the video element’s intrinsic dimensions as a fallback. Buffered video counts only the continuous range ahead of the current position. Download speed uses the latest completed hls.js video segment and includes request time. It clears after 10 seconds without a sample. Native HLS still reports resolution and buffering, with download timing marked unavailable. See [frame callbacks](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback) and [buffered ranges](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/buffered).
+
+[Milestones, test coverage and proposed benchmarks](TESTING.md)
+
 ## Next steps
 
-Validate the owner package in desktop Chrome and iPhone Safari. Later milestones add capped delivery, playback measurements and reproducible network experiments. Any deployment must stay within the free budget.
+Validate the owner package, delivery controls and measurements in desktop Chrome and iPhone Safari. Then use longer media and reproducible network experiments to measure adaptive behavior. Any deployment must stay within the free budget.

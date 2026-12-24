@@ -1,6 +1,8 @@
 import type Hls from "hls.js";
+import type { setupPlaybackMeasurements } from "./playback-measurements.js";
 
 type HlsConstructor = typeof Hls;
+const playlistPath = /^\/media\/test\/(?:[\w-]+\/)*[\w-]+\.m3u8$/;
 
 type Session = {
   engine?: Hls;
@@ -14,6 +16,8 @@ export function setupPlayback(
   placeholder: HTMLElement,
   status: HTMLElement,
   hls: HlsConstructor | undefined,
+  delivery?: { select: (hasSource: boolean) => void; open: (source: string) => string; close: () => void },
+  measurements?: ReturnType<typeof setupPlaybackMeasurements>,
 ) {
   let source: string | null = null;
   let session: Session | undefined;
@@ -22,11 +26,13 @@ export function setupPlayback(
     const previous = session;
     session = undefined;
     if (previous) {
+      measurements?.reset();
       video.removeEventListener("error", previous.onError);
       video.pause();
       previous.engine?.destroy();
       video.removeAttribute("src");
       video.load();
+      delivery?.close();
     }
     video.controls = false;
     placeholder.hidden = false;
@@ -36,6 +42,7 @@ export function setupPlayback(
   function select(playlistUrl: string | null): void {
     source = playlistUrl;
     reset(source ? "Ready to play" : "No video loaded");
+    delivery?.select(Boolean(source && playlistPath.test(source)));
   }
 
   async function play(): Promise<void> {
@@ -45,7 +52,7 @@ export function setupPlayback(
       return;
     }
     // Catalog sources are owner-managed, same-origin media routes.
-    if (!/^\/media\/test\/(?:[\w-]+\/)*[\w-]+\.m3u8$/.test(source)) {
+    if (!playlistPath.test(source)) {
       status.textContent = "This video has an invalid playlist URL";
       return;
     }
@@ -72,17 +79,29 @@ export function setupPlayback(
 
     try {
       if (starting) {
+        const playlist = delivery?.open(source) ?? source;
+        measurements?.start(!engine);
         video.addEventListener("error", active.onError);
         if (engine) {
           active.engine = new engine();
           active.engine.on(engine.Events.ERROR, (_event, data) => {
             if (data.fatal) active.onError();
           });
-          active.engine.loadSource(source);
+          if (measurements) {
+            active.engine.on(engine.Events.FRAG_LOADED, (_event, { frag, part }) => {
+              if (session !== active || frag.type !== "main" || typeof frag.sn !== "number" || part) return;
+              const { aborted, loaded, loading } = frag.stats;
+              if (!aborted) measurements.recordSegment(loaded, loading.end - loading.start);
+            });
+            active.engine.on(engine.Events.FRAG_BUFFERED, () => {
+              if (session === active) measurements.refresh();
+            });
+          }
+          active.engine.loadSource(playlist);
           if (session !== active) return;
           active.engine.attachMedia(video);
         } else {
-          video.src = source;
+          video.src = playlist;
         }
       }
 

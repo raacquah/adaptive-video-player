@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
+import { createDelivery } from "./delivery.js";
 import { serveMedia } from "./media.js";
 
 const portValue = process.env.PORT ?? "3000";
@@ -15,6 +16,7 @@ if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port < 1 || port > 65
 // Both development and production run dist/backend/server.js.
 const frontendDirectory = new URL("../../frontend/", import.meta.url);
 const mediaRoot = fileURLToPath(new URL("../../media/test", import.meta.url));
+const delivery = createDelivery(mediaRoot);
 const browserScriptsDirectory = new URL("../frontend/", import.meta.url);
 
 // Only these public files are served. Repository files are never request paths.
@@ -23,7 +25,7 @@ const pages = new Map([
   ["/styles.css", { file: new URL("styles.css", frontendDirectory), contentType: "text/css; charset=utf-8" }],
   ["/video-catalog.json", { file: new URL("video-catalog.json", frontendDirectory), contentType: "application/json; charset=utf-8" }],
   ["/vendor/hls.min.js", { file: new URL("../../node_modules/hls.js/dist/hls.min.js", import.meta.url), contentType: "text/javascript; charset=utf-8" }],
-  ...["app", "video-details", "theme", "player-controls", "fullscreen", "playback"].map((name) => [
+  ...["app", "video-details", "theme", "player-controls", "fullscreen", "playback", "playback-measurements", "delivery-controls"].map((name) => [
     `/scripts/${name}.js`,
     { file: new URL(`${name}.js`, browserScriptsDirectory), contentType: "text/javascript; charset=utf-8" },
   ] as const),
@@ -46,6 +48,7 @@ function send(
 }
 
 const server = createServer(async (request, response) => {
+  if (await delivery.handle(request, response)) return;
   const headOnly = request.method === "HEAD";
 
   if (request.method !== "GET" && !headOnly) {
@@ -95,6 +98,7 @@ server.listen(port, host, () => {
 });
 
 function shutdown(): void {
+  delivery.close();
   server.close((error) => {
     if (error) {
       console.error("Unable to close the server:", error.message);

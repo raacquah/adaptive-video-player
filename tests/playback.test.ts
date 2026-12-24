@@ -19,16 +19,17 @@ function player(t: TestContext) {
   const attempts: Array<ReturnType<typeof Promise.withResolvers<void>>> = [];
   const engines: FakeHls[] = [];
   class FakeHls {
-    static Events = { ERROR: "hlsError" };
+    static Events = { ERROR: "hlsError", FRAG_LOADED: "loaded", FRAG_BUFFERED: "buffered" };
     static isSupported = () => true;
-    onError?: (event: string, data: { fatal: boolean }) => void;
+    listeners = new Map<string, (event: string, data: unknown) => void>();
 
     constructor() { engines.push(this); }
-    on(_event: string, listener: FakeHls["onError"]) { this.onError = listener; }
+    on(event: string, listener: (event: string, data: unknown) => void) { this.listeners.set(event, listener); }
     loadSource(source: string) { events.push(source); }
     attachMedia() { events.push("attach"); }
     destroy() { events.push("destroy"); }
-    emitError(fatal: boolean) { this.onError?.("hlsError", { fatal }); }
+    emit(event: string, data?: unknown) { this.listeners.get(event)?.(event, data); }
+    emitError(fatal: boolean) { this.emit("hlsError", { fatal }); }
   }
   video.play = () => {
     const attempt = Promise.withResolvers<void>();
@@ -38,7 +39,8 @@ function player(t: TestContext) {
   video.pause = () => { events.push("pause"); };
   video.load = () => { events.push("load"); };
   return { video, play, placeholder, status, events, attempts, engines, FakeHls,
-    setup: (hls?: typeof Hls) => setupPlayback(video, play, placeholder, status, hls) };
+    setup: (hls?: typeof Hls, metrics?: Parameters<typeof setupPlayback>[6]) =>
+      setupPlayback(video, play, placeholder, status, hls, undefined, metrics) };
 }
 
 test("selection defers loading, repeated Play shares an attempt, and switching cancels stale callbacks", async (t) => {
@@ -113,4 +115,36 @@ test("native playback retries a blocked play without replacing the source, then 
   assert.equal(p.video.getAttribute("src"), null);
   assert.deepEqual(p.events, ["pause", "load"]);
   assert.equal(p.status.textContent, "No video loaded");
+});
+
+test("only current completed main video segments reach the live measurements", (t) => {
+  const p = player(t);
+  const readings: number[][] = [];
+  const actions: string[] = [];
+  const playback = p.setup(p.FakeHls as unknown as typeof Hls, {
+    start: (native) => actions.push(native ? "native" : "hls.js"),
+    reset: () => actions.push("reset"),
+    refresh: () => actions.push("refresh"),
+    recordSegment: (bytes, elapsedMs) => readings.push([bytes, elapsedMs]),
+  });
+  const data = (type = "main", sn: number | string = 1, aborted = false) =>
+    ({ frag: { type, sn, stats: { aborted, loaded: 50_000, loading: { start: 100, end: 500 } } }, part: null });
+  playback.select(first);
+  p.play.click();
+  p.engines[0].emit("loaded", data("audio"));
+  p.engines[0].emit("loaded", data("main", "initSegment"));
+  p.engines[0].emit("loaded", data("main", 1, true));
+  p.engines[0].emit("loaded", { ...data(), part: {} });
+  p.engines[0].emit("loaded", data());
+  p.engines[0].emit("buffered");
+  assert.deepEqual(readings, [[50_000, 400]]);
+  assert.deepEqual(actions, ["hls.js", "refresh"]);
+
+  playback.select(second);
+  p.play.click();
+  p.engines[0].emit("loaded", data());
+  p.engines[0].emit("buffered");
+  assert.deepEqual(readings, [[50_000, 400]]);
+  assert.deepEqual(actions, ["hls.js", "refresh", "reset", "hls.js"]);
+  playback.select(null);
 });

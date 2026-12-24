@@ -2,6 +2,8 @@ import { normalizeDetails, parseCatalog, readDetails, resetDetails, saveDetails 
 import type { DetailsStorage, DisplayDetails, VideoEntry } from "./video-details.js";
 import { setupTheme } from "./theme.js";
 import { setupTimeline, setupPlaybackControls } from "./player-controls.js";
+import { setupDeliveryControls } from "./delivery-controls.js";
+import { setupPlaybackMeasurements } from "./playback-measurements.js";
 import { setupPlayback } from "./playback.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -20,19 +22,35 @@ function createVideoOption(label: string, value: string): HTMLOptionElement {
 
 const video = element<HTMLVideoElement>("video");
 const playButton = element<HTMLButtonElement>("play-video");
+const delivery = setupDeliveryControls(
+  element<HTMLButtonElement>("delivery-auto"), element<HTMLButtonElement>("delivery-manual"),
+  element("delivery-settings"), element<HTMLInputElement>("delivery-limit"),
+  element("delivery-value"), element("controls-status"),
+);
+const measurements = setupPlaybackMeasurements(video, {
+  status: element("measurements-status"),
+  resolution: element("measured-resolution"),
+  buffer: element("measured-buffer"),
+  rate: element("measured-rate"),
+  rateDescription: element("measured-rate-description"),
+});
 const playback = setupPlayback(video, playButton, element("video-placeholder"), element("video-status"),
-  (window as Window & { Hls?: typeof import("hls.js").default }).Hls);
+  (window as Window & { Hls?: typeof import("hls.js").default }).Hls, delivery, measurements);
 window.addEventListener("pagehide", () => playback.select(current?.playlistUrl ?? null));
 setupTimeline(video, element<HTMLInputElement>("seek-bar"), element("buffered-track"), element("played-track"), element("played-time"), element("total-time"));
 const compactHeader = element("compact-header");
+const compactThemeToggle = element<HTMLButtonElement>("compact-theme-toggle");
 const hero = document.querySelector(".page-header")!;
 function updateHeader(): void {
-  compactHeader.classList.toggle("visible", hero.getBoundingClientRect().bottom < 56);
+  const visible = hero.getBoundingClientRect().bottom < 56;
+  compactHeader.classList.toggle("visible", visible);
+  compactHeader.setAttribute("aria-hidden", String(!visible));
+  compactThemeToggle.disabled = !visible;
 }
 window.addEventListener("scroll", updateHeader, { passive: true });
 window.addEventListener("resize", updateHeader);
 updateHeader();
-setupTheme(element<HTMLButtonElement>("theme-toggle"));
+setupTheme(element<HTMLButtonElement>("theme-toggle"), compactThemeToggle);
 setupPlaybackControls(video, element<HTMLButtonElement>("sound-toggle"), element<HTMLSelectElement>("playback-speed"));
 setupFullscreen(
   element("player-shell"), element("video-surface"), video,

@@ -1,9 +1,10 @@
 import { normalizeDetails, parseCatalog, readDetails, resetDetails, saveDetails } from "./video-details.js";
 import type { DetailsStorage, DisplayDetails, VideoEntry } from "./video-details.js";
 import { setupTheme } from "./theme.js";
-import { setupTimeline, setupPlaybackControls } from "./player-controls.js";
+import { setupTimeline, setupPlaybackControls, setupPlaybackToolbar } from "./player-controls.js";
 import { setupDeliveryControls } from "./delivery-controls.js";
 import { setupPlaybackMeasurements } from "./playback-measurements.js";
+import { setupNetworkExperiment } from "./network-experiment.js";
 import { setupPlayback } from "./playback.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -28,14 +29,21 @@ const delivery = setupDeliveryControls(
   element("delivery-value"), element("controls-status"),
 );
 const measurements = setupPlaybackMeasurements(video, {
-  status: element("measurements-status"),
   resolution: element("measured-resolution"),
   buffer: element("measured-buffer"),
   rate: element("measured-rate"),
-  rateDescription: element("measured-rate-description"),
 });
 const playback = setupPlayback(video, playButton, element("video-placeholder"), element("video-status"),
   (window as Window & { Hls?: typeof import("hls.js").default }).Hls, delivery, measurements);
+const restartButton = element<HTMLButtonElement>("restart-video");
+restartButton.addEventListener("click", () => playback.restart());
+const experiment = setupNetworkExperiment(video, {
+  panel: element("network-experiment"),
+  run: element<HTMLButtonElement>("run-experiment"),
+  stop: element<HTMLButtonElement>("stop-experiment"),
+  status: element("experiment-status"),
+  download: element<HTMLAnchorElement>("experiment-result"),
+}, { restart: playback.restart, stop: playback.stop, setLimit: delivery.setExperimentLimit, observe: measurements.observe });
 window.addEventListener("pagehide", () => playback.select(current?.playlistUrl ?? null));
 setupTimeline(video, element<HTMLInputElement>("seek-bar"), element("buffered-track"), element("played-track"), element("played-time"), element("total-time"));
 const compactHeader = element("compact-header");
@@ -51,7 +59,11 @@ window.addEventListener("scroll", updateHeader, { passive: true });
 window.addEventListener("resize", updateHeader);
 updateHeader();
 setupTheme(element<HTMLButtonElement>("theme-toggle"), compactThemeToggle);
-setupPlaybackControls(video, element<HTMLButtonElement>("sound-toggle"), element<HTMLSelectElement>("playback-speed"));
+setupPlaybackControls(
+  video, element<HTMLButtonElement>("sound-toggle"), element<HTMLInputElement>("playback-speed"),
+  element<HTMLOutputElement>("playback-speed-value"),
+);
+setupPlaybackToolbar(element("player-shell"));
 setupFullscreen(
   element("player-shell"), element("video-surface"), video,
   element<HTMLButtonElement>("fullscreen-toggle"), element("player-feedback"),
@@ -76,6 +88,12 @@ try {
   storage = window.localStorage;
 } catch {
   // Renaming still works for this visit if browser storage is unavailable.
+}
+
+function selectPlayback(): void {
+  playback.select(current?.playlistUrl ?? null);
+  restartButton.disabled = !current?.playlistUrl;
+  experiment.setAvailable(current?.id === "synthetic-experiment");
 }
 
 function detailsFor(entry: VideoEntry): DisplayDetails {
@@ -112,7 +130,7 @@ function renderMetadata(): void {
 
 selector.addEventListener("change", () => {
   current = catalog.find((entry) => entry.id === selector.value);
-  playback.select(current?.playlistUrl ?? null);
+  selectPlayback();
   feedback.textContent = "";
   renderDetails();
   renderMetadata();
@@ -158,7 +176,7 @@ async function loadCatalog(): Promise<void> {
     }
     for (const entry of catalog) selector.add(createVideoOption(detailsFor(entry).title, entry.id));
     selector.value = current.id;
-    playback.select(current.playlistUrl);
+    selectPlayback();
     playButton.disabled = false;
     selector.disabled = false;
     fields.disabled = false;

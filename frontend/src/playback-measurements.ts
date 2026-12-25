@@ -1,15 +1,24 @@
 const sampleLifetimeMs = 10_000;
-const rateDescription = "Last completed video segment";
+export type PlaybackObservation =
+  | { kind: "frame"; width: number; height: number; mediaTime: number }
+  | { kind: "segment"; bytes: number; elapsedMs: number };
+
+export function bufferedAhead(ranges: TimeRanges, position: number): number {
+  for (let i = 0; i < ranges.length; i++) {
+    const end = ranges.end(i);
+    if (position >= ranges.start(i) && position < end) return end - position;
+  }
+  return 0;
+}
 
 export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
-  status: HTMLElement;
   resolution: HTMLElement;
   buffer: HTMLElement;
   rate: HTMLElement;
-  rateDescription: HTMLElement;
 }) {
   type Session = { native: boolean; frame?: number; expiry?: ReturnType<typeof setTimeout> };
   let current: Session | undefined;
+  let observer: ((sample: PlaybackObservation) => void) | undefined;
   const frameCallbacks = typeof video.requestVideoFrameCallback === "function";
 
   function setResolution(width: number, height: number): void {
@@ -23,14 +32,7 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
       setResolution(video.videoWidth, video.videoHeight);
     }
     if (!video.readyState || !Number.isFinite(video.currentTime)) return;
-    const ranges = video.buffered;
-    const position = video.currentTime;
-    let seconds = 0;
-    for (let i = 0; i < ranges.length; i++) {
-      const end = ranges.end(i);
-      if (position >= ranges.start(i) && position < end) { seconds = end - position; break; }
-    }
-    display.buffer.textContent = seconds.toFixed(1);
+    display.buffer.textContent = bufferedAhead(video.buffered, video.currentTime).toFixed(1);
   }
 
   function reset(): void {
@@ -38,23 +40,23 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
     current = undefined;
     if (previous?.frame !== undefined) video.cancelVideoFrameCallback(previous.frame);
     clearTimeout(previous?.expiry);
-    display.status.textContent = "Waiting for playback";
     setResolution(0, 0);
     display.buffer.textContent = "—";
     display.rate.textContent = "—";
-    display.rateDescription.textContent = rateDescription;
+    display.rate.setAttribute("aria-label", "Recent download speed");
   }
 
   function start(native: boolean): void {
     reset();
     const session: Session = { native };
     current = session;
-    display.status.textContent = "Monitoring playback";
-    if (native) display.rateDescription.textContent = "Download timing unavailable in native HLS";
+    if (native) display.rate.setAttribute("aria-label", "Download timing unavailable in native HLS");
     if (!frameCallbacks) return;
-    function onFrame(_now: number, { width, height }: VideoFrameCallbackMetadata): void {
+    function onFrame(_now: number, { width, height, mediaTime }: VideoFrameCallbackMetadata): void {
       if (current !== session) return;
       setResolution(width, height);
+      observer?.({ kind: "frame", width, height, mediaTime });
+      if (current !== session) return;
       session.frame = video.requestVideoFrameCallback(onFrame);
     }
     session.frame = video.requestVideoFrameCallback(onFrame);
@@ -68,10 +70,15 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
     display.rate.textContent = mbps < 0.01 ? "<0.01" : mbps.toFixed(2);
     clearTimeout(current.expiry);
     current.expiry = setTimeout(() => { display.rate.textContent = "—"; }, sampleLifetimeMs);
+    observer?.({ kind: "segment", bytes, elapsedMs });
   }
 
   for (const event of ["loadedmetadata", "loadeddata", "resize", "timeupdate", "progress", "seeking", "seeked", "ended"]) {
     video.addEventListener(event, refresh);
   }
-  return { start, reset, refresh, recordSegment };
+  function observe(listener?: (sample: PlaybackObservation) => void): void {
+    observer = listener;
+  }
+
+  return { start, reset, refresh, recordSegment, observe };
 }

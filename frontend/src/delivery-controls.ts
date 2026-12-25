@@ -6,7 +6,7 @@ export function setupDeliveryControls(
   value: HTMLElement,
   status: HTMLElement,
 ) {
-  type Session = { path: string; applied: number; desired: number; updating?: Promise<void> };
+  type Session = { experiment: boolean; path: string; applied: number; desired: number; updating?: Promise<void> };
   const browser = auto.ownerDocument.defaultView;
   let storage: Storage | null = null;
   let savedMode: string | null = null;
@@ -29,20 +29,19 @@ export function setupDeliveryControls(
   let planned = savedMode === "manual" ? manualLimit : 0;
 
   function remember(kbps: number): void {
+    if (kbps) manualLimit = kbps;
     if (!storage) return;
     try {
       storage.setItem("abr-player:delivery-mode", kbps ? "manual" : "auto");
-      if (kbps) {
-        storage.setItem("abr-player:delivery-limit", String(kbps));
-        manualLimit = kbps;
-      }
+      if (kbps) storage.setItem("abr-player:delivery-limit", String(kbps));
     } catch { /* Delivery preferences are optional. */ }
   }
 
   function render(message?: string): void {
     const manualMode = Boolean(current?.desired ?? planned);
     auto.ownerDocument.documentElement.dataset.deliveryMode = manualMode ? "manual" : "auto";
-    auto.disabled = manual.disabled = !available;
+    auto.disabled = manual.disabled = !available || Boolean(current?.experiment);
+    slider.disabled = Boolean(current?.experiment);
     auto.classList.toggle("selected", !manualMode);
     manual.classList.toggle("selected", manualMode);
     auto.setAttribute("aria-pressed", String(!manualMode));
@@ -52,9 +51,7 @@ export function setupDeliveryControls(
     const rate = `${Number(slider.value) / 1000} Mbps`;
     value.textContent = rate;
     slider.setAttribute("aria-valuetext", rate);
-    status.textContent = message ?? (available
-      ? manualMode ? "The limit applies to all downloads for this playback" : "Auto uses your available connection speed"
-      : "Select a video to change delivery conditions.");
+    status.textContent = message ?? "";
   }
 
   async function update(session: Session): Promise<void> {
@@ -68,7 +65,7 @@ export function setupDeliveryControls(
         if (current === session) {
           session.desired = session.applied;
           if (session.applied) slider.value = String(session.applied);
-          remember(session.applied);
+          if (!session.experiment) remember(session.applied);
           render("Could not change delivery. Try again.");
         }
         return;
@@ -78,7 +75,7 @@ export function setupDeliveryControls(
   }
 
   function choose(kbps: number): void {
-    if (!available) return;
+    if (!available || current?.experiment) return;
     if (!current) {
       planned = kbps;
       remember(kbps);
@@ -96,20 +93,34 @@ export function setupDeliveryControls(
     }
   }
 
-  function open(source: string): string {
+  async function setExperimentLimit(kbps: number): Promise<boolean> {
+    const session = current;
+    if (!session?.experiment) return false;
+    session.desired = kbps;
+    slider.value = String(kbps);
+    render("Applying delivery settings…");
+    session.updating = update(session);
+    await session.updating;
+    return current === session && session.applied === kbps;
+  }
+
+  function open(source: string, experimentLimit?: number): string {
     // getRandomValues is available on a development server accessed over LAN HTTP.
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const path = `/delivery/${id}`;
-    current = { path, applied: planned, desired: planned };
+    const kbps = experimentLimit ?? planned;
+    current = { path, applied: kbps, desired: kbps, experiment: experimentLimit !== undefined };
+    if (current.experiment) slider.value = String(kbps);
     render();
-    return `${path}/${planned}${source}`;
+    return `${path}/${kbps}${source}`;
   }
 
   function close(): void {
     const previous = current;
     current = undefined;
-    if (previous) planned = previous.desired;
+    if (previous?.experiment) slider.value = String(manualLimit);
+    else if (previous) planned = previous.desired;
     render();
     if (!previous) return;
     void Promise.resolve(previous.updating)
@@ -122,9 +133,52 @@ export function setupDeliveryControls(
     render();
   }
 
+  let animationFrame: number | undefined;
+  slider.addEventListener("pointerdown", (event) => {
+    const browser = slider.ownerDocument.defaultView;
+    const min = Number(slider.min);
+    const max = Number(slider.max);
+    const bounds = slider.getBoundingClientRect();
+    const width = bounds.width;
+    if ((event.pointerType && event.pointerType !== "mouse") || event.button !== 0 ||
+        slider.disabled || !browser || width <= 0 || max <= min) return;
+
+    const current = Number(slider.value);
+    const currentPosition = bounds.left + (current - min) / (max - min) * width;
+    if (Math.abs(event.clientX - currentPosition) <= 14) return;
+
+    event.preventDefault();
+    slider.focus();
+    if (animationFrame !== undefined) browser.cancelAnimationFrame(animationFrame);
+    const targetRatio = Math.min(1, Math.max(0, (event.clientX - bounds.left) / width));
+    const steps = Math.round((min + targetRatio * (max - min) - min) / step);
+    const target = Math.min(max, Math.max(min, min + steps * step));
+    if (browser.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      slider.value = String(target);
+      slider.dispatchEvent(new browser.Event("input", { bubbles: true }));
+      return;
+    }
+    let startTime: number | undefined;
+    const duration = 220;
+    const animate = (time: number) => {
+      startTime ??= time;
+      const progress = Math.min(1, (time - startTime) / duration);
+      const eased = 1 - (1 - progress) ** 3;
+      const stepped = Math.round((current + (target - current) * eased - min) / step);
+      slider.value = String(Math.min(max, Math.max(min, min + stepped * step)));
+      if (progress < 1) {
+        animationFrame = browser.requestAnimationFrame(animate);
+      } else {
+        animationFrame = undefined;
+        slider.dispatchEvent(new browser.Event("input", { bubbles: true }));
+      }
+    };
+    animationFrame = browser.requestAnimationFrame(animate);
+  });
+
   auto.addEventListener("click", () => choose(0));
   manual.addEventListener("click", () => choose(Number(slider.value)));
   slider.addEventListener("input", () => choose(Number(slider.value)));
   render();
-  return { select, open, close };
+  return { select, open, close, setExperimentLimit };
 }

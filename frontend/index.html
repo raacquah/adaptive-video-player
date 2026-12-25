@@ -25,7 +25,7 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400..700&amp;family=Pontano+Sans:wght@400;500;600&amp;family=Radio+Canada+Big:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400..700&amp;display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
     <script defer src="/vendor/hls.min.js"></script>
     <script type="module" src="/scripts/app.js"></script>
@@ -46,9 +46,7 @@
     <main class="page">
       <header class="page-header">
         <div>
-        <!-- <p class="eyebrow">A playback experiment</p> -->
         <h1>Adaptive Video Player<span class="title-dot"></span></h1>
-        <p class="intro">See how connection speed changes what you watch</p>
         </div>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
           <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
@@ -87,20 +85,21 @@
               <div class="timeline-times"><span id="played-time">0:00</span><span id="total-time">0:00</span></div>
             </div>
             <div class="player-toolbar" role="group" aria-label="Playback settings">
-              <button id="sound-toggle" type="button" aria-pressed="false">Sound off</button>
-              <label class="speed-control" for="playback-speed">Speed
-                <select id="playback-speed">
-                  <option value="0.25">0.25x</option>
-                  <option value="0.5">0.50x</option>
-                  <option value="0.75">0.75x</option>
-                  <option value="1" selected>1.0x</option>
-                  <option value="1.25">1.25x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="1.75">1.75x</option>
-                  <option value="2">2.0x</option>
-                </select>
+              <button id="sound-toggle" type="button" aria-label="Turn sound on" aria-pressed="false">
+                <svg class="sound-icon sound-icon--off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg>
+                <svg class="sound-icon sound-icon--on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></svg>
+              </button>
+              <label class="speed-control" for="playback-speed">
+                <span class="sr-only">Speed</span>
+                <input id="playback-speed" type="range" min="0.25" max="2" step="0.25" value="1" aria-valuetext="1.0x" />
+                <output id="playback-speed-value" for="playback-speed">1.0x</output>
               </label>
-              <button id="fullscreen-toggle" type="button" aria-pressed="false">Fullscreen</button>
+              <button id="restart-video" type="button" aria-label="Restart" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36M3 4v7h7"/></svg>
+              </button>
+              <button id="fullscreen-toggle" type="button" aria-label="Enter fullscreen" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+              </button>
             </div>
             <p id="player-feedback" class="player-feedback" role="status"></p>
           </div>
@@ -132,8 +131,7 @@
 
         <aside class="controls" aria-labelledby="controls-title">
           <!-- <p class="eyebrow">Connection</p > -->
-          <h2 id="controls-title">Choose your conditions</h2>
-          <p class="control-description">Use your connection as it is, or limit how quickly video arrives</p>
+          <h2 id="controls-title">Network conditions</h2>
           <div class="mode-selector" role="group" aria-label="Delivery mode" aria-describedby="controls-status">
             <button id="delivery-auto" class="mode-button" type="button" aria-pressed="false" disabled>Auto</button>
             <button id="delivery-manual" class="mode-button" type="button" aria-pressed="false" disabled>Manual</button>
@@ -142,35 +140,37 @@
             <div class="delivery-settings-content">
               <label for="delivery-limit">Bandwidth limit</label>
               <output id="delivery-value" for="delivery-limit">1.5 Mbps</output>
-              <input id="delivery-limit" type="range" min="500" max="5000" step="250" value="1500" aria-describedby="delivery-value" />
+              <input id="delivery-limit" type="range" min="500" max="5000" step="100" value="1500" aria-describedby="delivery-value" />
             </div>
           </div>
-          <p class="controls-status" id="controls-status" role="status">Select a video to change delivery conditions.</p>
+          <p class="controls-status" id="controls-status" role="status"></p>
+          <section class="measurements playback-measurements" aria-label="Playback measurements">
+            <dl class="metrics">
+              <div class="metric">
+                <dt>Video resolution</dt>
+                <dd id="measured-resolution">&mdash;</dd>
+              </div>
+              <div class="metric">
+                <dt>Buffered video</dt>
+                <dd><span id="measured-buffer">&mdash;</span><span class="metric-unit">seconds</span></dd>
+              </div>
+              <div class="metric">
+                <dt>Recent download speed</dt>
+                <dd><span id="measured-rate">&mdash;</span><span class="metric-unit">Mbps</span></dd>
+              </div>
+            </dl>
+          </section>
         </aside>
       </section>
 
-      <section class="measurements" aria-labelledby="measurements-title">
-        <div class="section-heading">
-          <h2 id="measurements-title">Playback measurements</h2>
-          <span id="measurements-status">Waiting for playback</span>
+      <section id="network-experiment" class="measurements" aria-labelledby="experiment-title" hidden>
+        <div class="section-heading"><h2 id="experiment-title">Fast–slow–fast experiment</h2></div>
+        <div class="details-actions">
+          <button id="run-experiment" class="details-save" type="button">Run experiment</button>
+          <button id="stop-experiment" class="details-reset" type="button" disabled>Stop</button>
+          <a id="experiment-result" download="abr-experiment.json" hidden>Download run JSON</a>
         </div>
-        <dl class="metrics">
-          <div class="metric">
-            <dt>Video resolution</dt>
-            <dd id="measured-resolution">&mdash;</dd>
-            <dd class="metric-description">Dimensions of the video frame</dd>
-          </div>
-          <div class="metric">
-            <dt>Buffered video</dt>
-            <dd><span id="measured-buffer">&mdash;</span><span class="metric-unit">seconds</span></dd>
-            <dd class="metric-description">Continuous video available ahead of playback</dd>
-          </div>
-          <div class="metric">
-            <dt>Recent download speed</dt>
-            <dd><span id="measured-rate">&mdash;</span><span class="metric-unit">Mbps</span></dd>
-            <dd class="metric-description" id="measured-rate-description">Last completed video segment</dd>
-          </div>
-        </dl>
+        <p id="experiment-status" class="controls-status" role="status">Keep the tab visible for the two-minute run.</p>
       </section>
       <footer class="page-footer">Built by Richmond · <a href="https://github.com/raacquah">GitHub</a></footer>
     </main>

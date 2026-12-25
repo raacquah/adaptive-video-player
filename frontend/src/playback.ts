@@ -7,6 +7,7 @@ const playlistPath = /^\/media\/test\/(?:[\w-]+\/)*[\w-]+\.m3u8$/;
 type Session = {
   engine?: Hls;
   pending: boolean;
+  lifetime: AbortController;
   onError: () => void;
 };
 
@@ -16,7 +17,7 @@ export function setupPlayback(
   placeholder: HTMLElement,
   status: HTMLElement,
   hls: HlsConstructor | undefined,
-  delivery?: { select: (hasSource: boolean) => void; open: (source: string) => string; close: () => void },
+  delivery?: { select: (hasSource: boolean) => void; open: (source: string, experimentLimit?: number) => string; close: () => void },
   measurements?: ReturnType<typeof setupPlaybackMeasurements>,
 ) {
   let source: string | null = null;
@@ -26,6 +27,7 @@ export function setupPlayback(
     const previous = session;
     session = undefined;
     if (previous) {
+      previous.lifetime.abort();
       measurements?.reset();
       video.removeEventListener("error", previous.onError);
       video.pause();
@@ -45,7 +47,7 @@ export function setupPlayback(
     delivery?.select(Boolean(source && playlistPath.test(source)));
   }
 
-  async function play(): Promise<void> {
+  async function play(experimentLimit?: number): Promise<void> {
     if (session?.pending) return;
     if (!source) {
       status.textContent = "No video loaded";
@@ -68,6 +70,7 @@ export function setupPlayback(
 
     const active: Session = session ?? {
       pending: false,
+      lifetime: new AbortController(),
       onError() {
         if (session === active) reset("Could not load this video. Press Play to try again");
       },
@@ -79,11 +82,14 @@ export function setupPlayback(
 
     try {
       if (starting) {
-        const playlist = delivery?.open(source) ?? source;
+        const playlist = delivery?.open(source, experimentLimit) ?? source;
         measurements?.start(!engine);
         video.addEventListener("error", active.onError);
         if (engine) {
-          active.engine = new engine();
+          // A bounded buffer lets the scheduled slow phase affect an experiment run.
+          active.engine = experimentLimit === undefined
+            ? new engine()
+            : new engine({ maxBufferLength: 12, maxMaxBufferLength: 12 });
           active.engine.on(engine.Events.ERROR, (_event, data) => {
             if (data.fatal) active.onError();
           });
@@ -127,5 +133,15 @@ export function setupPlayback(
 
   video.controls = false;
   playButton.addEventListener("click", () => { void play(); });
-  return { select };
+  function stop(): void {
+    reset(source ? "Ready to play" : "No video loaded");
+  }
+
+  function restart(experimentLimit?: number): AbortSignal | undefined {
+    stop();
+    void play(experimentLimit);
+    return session?.lifetime.signal;
+  }
+
+  return { select, stop, restart };
 }

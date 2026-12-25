@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { Window } from "happy-dom";
-import { setupPlaybackControls, setupTimeline, formatPlaybackTime, PLAYBACK_SPEEDS } from "../frontend/src/player-controls.js";
+import { setupPlaybackControls, setupPlaybackToolbar, setupTimeline, formatPlaybackTime, PLAYBACK_SPEEDS } from "../frontend/src/player-controls.js";
 import { setupTheme } from "../frontend/src/theme.js";
 import { setupFullscreen } from "../frontend/src/fullscreen.js";
 
@@ -59,34 +59,63 @@ test("theme choice is restored and toggled independently from system preference"
   window.happyDOM.abort();
 });
 
-test("sound and all eight speed options update the media element and saved preferences", () => {
+test("sound and all eight speed steps update the media element and saved preferences", () => {
   const { window, get } = page();
   const video = get("video") as unknown as HTMLVideoElement;
   const sound = get("sound-toggle");
-  const speed = get("playback-speed") as unknown as HTMLSelectElement;
-  setupPlaybackControls(video, sound as unknown as HTMLButtonElement, speed);
+  const speed = get("playback-speed") as unknown as HTMLInputElement;
+  const speedValue = get("playback-speed-value") as unknown as HTMLOutputElement;
+  setupPlaybackControls(video, sound as unknown as HTMLButtonElement, speed, speedValue);
   assert.equal(video.muted, true);
   sound.click();
   assert.equal(video.muted, false);
-  assert.equal(sound.textContent, "Sound on");
+  assert.equal(sound.getAttribute("aria-label"), "Turn sound off");
   assert.equal(window.localStorage.getItem("abr-player:muted"), "false");
   video.volume = 0;
   video.dispatchEvent(new window.Event("volumechange") as unknown as Event);
-  assert.equal(sound.textContent, "Sound off");
+  assert.equal(sound.getAttribute("aria-label"), "Turn sound on");
   sound.click();
   assert.equal(video.muted, false);
   assert.equal(video.volume, 1);
-  assert.deepEqual(Array.from(speed.options, (option) => Number(option.value)), [...PLAYBACK_SPEEDS]);
+  assert.equal(Number(speed.min), PLAYBACK_SPEEDS[0]);
+  assert.equal(Number(speed.max), PLAYBACK_SPEEDS.at(-1));
+  assert.equal(Number(speed.step), 0.25);
   for (const value of PLAYBACK_SPEEDS) {
     speed.value = String(value);
-    speed.dispatchEvent(new window.Event("change") as unknown as Event);
+    speed.dispatchEvent(new window.Event("input") as unknown as Event);
     assert.equal(video.playbackRate, value);
     assert.equal(video.defaultPlaybackRate, value);
     assert.equal(window.localStorage.getItem("abr-player:playback-speed"), String(value));
   }
+  assert.equal(speedValue.textContent, "2.0x");
   video.playbackRate = 1.25;
   video.dispatchEvent(new window.Event("ratechange") as unknown as Event);
   assert.equal(speed.value, "1.25");
+  assert.equal(speedValue.textContent, "1.25x");
+  window.happyDOM.abort();
+});
+
+test("the playback toolbar appears for two seconds after mouse hover and stays available to keyboard focus", () => {
+  const { window, get } = page();
+  const shell = get("player-shell");
+  let expire: (() => void) | undefined;
+  Object.defineProperty(window, "setTimeout", {
+    configurable: true,
+    value: (callback: () => void, delay: number) => {
+      assert.equal(delay, 2000);
+      expire = callback;
+      return 1;
+    },
+  });
+  Object.defineProperty(window, "clearTimeout", { configurable: true, value: () => undefined });
+  setupPlaybackToolbar(shell as unknown as HTMLElement);
+  shell.dispatchEvent(new window.PointerEvent("pointermove", { pointerType: "mouse" }));
+  assert.equal(shell.classList.contains("controls-visible"), true);
+  assert.ok(expire);
+  expire();
+  assert.equal(shell.classList.contains("controls-visible"), false);
+  get("sound-toggle").dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+  assert.equal(shell.classList.contains("controls-visible"), true);
   window.happyDOM.abort();
 });
 
@@ -116,11 +145,11 @@ test("fullscreen button, Escape and browser-initiated exit stay synchronized", a
   state.button.click();
   await settle();
   assert.equal(state.document.fullscreenElement, state.shell);
-  assert.equal(state.button.textContent, "Exit fullscreen");
+  assert.equal(state.button.getAttribute("aria-label"), "Exit fullscreen");
   state.document.dispatchEvent(new state.window.KeyboardEvent("keydown", { key: "Escape" }));
   await settle();
   assert.equal(state.document.fullscreenElement, null);
-  assert.equal(state.button.textContent, "Fullscreen");
+  assert.equal(state.button.getAttribute("aria-label"), "Enter fullscreen");
   state.button.click();
   await settle();
   state.change(null);

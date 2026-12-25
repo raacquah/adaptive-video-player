@@ -14,7 +14,8 @@
     "build:frontend": "tsc --project frontend/tsconfig.json",
     "build": "npm run build:backend && npm run build:frontend",
     "start": "node dist/backend/server.js",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "benchmark:delivery": "node scripts/benchmark-delivery.mjs"
   },
   "overrides": {
     "nodemon": {

@@ -10,5 +10,11 @@
     "title": "Synthetic HLS test pattern",
     "description": "A silent, generated test pattern with 360p and 720p renditions",
     "playlistUrl": "/media/test/synthetic-motion/master.m3u8"
+  },
+  {
+    "id": "synthetic-experiment",
+    "title": "Network experiment fixture",
+    "description": "A 150-second silent test pattern for repeatable bandwidth changes",
+    "playlistUrl": "/media/test/synthetic-experiment/master.m3u8"
   }
 ]

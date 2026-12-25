@@ -23,7 +23,6 @@ export function setupFullscreen(
 
   function render(): void {
     const active = isActive();
-    button.textContent = active ? "Exit fullscreen" : "Fullscreen";
     button.setAttribute("aria-pressed", String(active));
     button.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
   }

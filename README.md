@@ -16,6 +16,7 @@ frontend/
     video-details.ts      Catalog validation and personal display details
     playback.ts           HLS selection, startup and cleanup
     playback-measurements.ts  Frame dimensions, buffering and segment rate
+    network-experiment.ts     Timed caps and local playback trace
     delivery-controls.ts  Auto/Manual mode and bandwidth slider
     player-controls.ts    Timeline, sound and playback speed
     fullscreen.ts         Fullscreen buttons and gestures
@@ -89,7 +90,7 @@ The script converts the HLG base layer to SDR BT.709 and produces silent 360p, 5
 - Speed options: 0.25x, 0.50x, 0.75x, 1.0x, 1.25x, 1.5x, 1.75x and 2.0x.
 - Toggle fullscreen with the button, a double-click or a double-tap on the video area. Escape exits where the browser delivers keyboard events. Native iPhone fullscreen can use the browser's own controls and gestures. Browsers without a suitable fullscreen API use an expanded page view.
 
-The page uses Onest for controls, Radio Canada Big for headings and Pontano Sans for supporting text, loaded through Google Fonts with local/system fallbacks.
+The page uses Plus Jakarta Sans for headings and Inter for all other text, loaded through Google Fonts with system fallbacks.
 
 ## Delivery conditions
 
@@ -113,6 +114,31 @@ Resolution comes from frames submitted for display, with the video element’s i
 
 [Milestones, test coverage and proposed benchmarks](TESTING.md)
 
+## Repeatable network experiment
+
+Generate the silent 150-second fixture once with FFmpeg.
+
+```sh
+bash scripts/generate-test-media.sh --experiment
+```
+
+Choose **Network experiment fixture**, keep playback speed at **1×**, and select **Run experiment**. Keep the tab visible for the run. The app opens a fresh session, starts at **5 Mbps**, drops to **0.5 Mbps** at 15 seconds, returns to **5 Mbps** at 75 seconds, and ends the run at 120 seconds. The temporary caps leave your saved Auto or Manual preference intact.
+
+Download the run JSON to compare startup, stalls, rebuffer ratio, frame resolution, time at each resolution, buffered seconds, and completed segment timings. The file records actual acknowledgments for live cap changes and labels interrupted runs. Native HLS omits segment timing. The experiment limits the hls.js buffer target to 12 seconds. Native HLS controls its own buffer.
+
+Outside an experiment, **Restart** clears the existing stream and immediately starts a new session for the same source and delivery setting. Run comparisons from the same browser, device and connection. Use completed runs with all three phases for comparisons.
+
+## Delivery benchmark
+
+Build the app and run the local benchmark with the short synthetic fixture available.
+
+```sh
+npm run build
+npm run --silent benchmark:delivery > delivery-benchmark.json
+```
+
+The benchmark starts its own loopback server on port 3211. Set `BENCHMARK_PORT` to use a different port and `BENCHMARK_CAP_KBPS` to change the default cap of 1000 kbps. The JSON includes throughput, request latency, server CPU and memory, event-loop delay and a cancellation check. See the [workload and measured results](TESTING.md#delivery-benchmark).
+
 ## Next steps
 
-Validate the owner package, delivery controls and measurements in desktop Chrome and iPhone Safari. Then use longer media and reproducible network experiments to measure adaptive behavior. Any deployment must stay within the free budget.
+Collect repeatable experiment traces in desktop Chrome and iPhone Safari, and extend the delivery benchmark with sustained load and a staged proxy. Any deployment must stay within the free budget.

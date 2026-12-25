@@ -3,6 +3,44 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Window } from "happy-dom";
 
+test("playback measurements are stacked in the conditions sidebar", async () => {
+  const window = new Window({ settings: { disableCSSFileLoading: true } });
+  window.document.write(readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8"));
+
+  try {
+    const measurements = window.document.querySelector(".playback-measurements");
+    assert.ok(measurements);
+    assert.equal(measurements.parentElement?.tagName, "ASIDE");
+    assert.deepEqual(
+      Array.from(measurements.querySelectorAll("dt"), (item) => item.textContent?.trim()),
+      ["Video resolution", "Buffered video", "Recent download speed"],
+    );
+    assert.equal(measurements.getAttribute("aria-label"), "Playback measurements");
+    assert.equal(measurements.querySelector("h2"), null);
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
+
+test("player toolbar uses accessible icon controls and hides unnecessary helper copy", async () => {
+  const window = new Window({ settings: { disableCSSFileLoading: true } });
+  window.document.write(readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8"));
+
+  try {
+    const get = (id: string) => window.document.getElementById(id);
+    assert.equal(get("sound-toggle")?.querySelector("svg") !== null, true);
+    assert.equal(get("restart-video")?.querySelector("svg") !== null, true);
+    assert.equal(get("fullscreen-toggle")?.querySelector("svg") !== null, true);
+    assert.equal(get("sound-toggle")?.getAttribute("aria-label"), "Turn sound on");
+    assert.equal(get("playback-speed")?.getAttribute("type"), "range");
+    assert.equal(get("measured-rate")?.parentElement?.nextElementSibling, null);
+    assert.equal(window.document.querySelector(".section-heading span"), null);
+    assert.doesNotMatch(window.document.body.textContent ?? "", /See how connection speed|Use your connection as it is|Auto uses your available connection speed|The limit applies to all downloads/);
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
+
 test("the page loads a replaceable catalog, saves safe labels per video and restores defaults", async () => {
   const window = new Window({
     url: "http://localhost:3000",

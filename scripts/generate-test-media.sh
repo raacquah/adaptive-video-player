@@ -2,19 +2,24 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+case "${1:-}" in
+  "") name=synthetic-motion; duration=10 ;;
+  --experiment) name=synthetic-experiment; duration=150 ;;
+  *) echo "Usage: bash scripts/generate-test-media.sh [--experiment]" >&2; exit 1 ;;
+esac
 mkdir -p media/test
-output=media/test/synthetic-motion
+output=media/test/$name
 if [[ -e "$output" || -L "$output" ]]; then
   echo "Fixture already exists at $output. Move it aside before regenerating." >&2
   exit 1
 fi
 
-work=$(mktemp -d media/test/.synthetic-motion.XXXXXX)
+work=$(mktemp -d "media/test/.${name}.XXXXXX")
 trap 'rmdir "$work" 2>/dev/null || true' EXIT
 (
   cd "$work"
   ffmpeg -hide_banner -loglevel error -nostdin \
-    -f lavfi -i 'testsrc2=size=1280x720:rate=30:duration=10' \
+    -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=$duration" \
     -filter_complex '[0:v]split=2[low][high];[low]scale=640:360:in_color_matrix=bt601:out_color_matrix=bt709[v360];[high]scale=1280:720:in_color_matrix=bt601:out_color_matrix=bt709[v720]' \
     -map '[v360]' -map '[v720]' -an \
     -c:v libx264 -preset fast -profile:v main -pix_fmt yuv420p \
@@ -29,5 +34,6 @@ trap 'rmdir "$work" 2>/dev/null || true' EXIT
     -master_pl_name master.m3u8 -var_stream_map 'v:0,name:360p v:1,name:720p' \
     '%v/index.m3u8'
 )
+node scripts/finalize-hls-master.mjs "$work"
 mv "$work" "$output"
 echo "Generated $output/master.m3u8"

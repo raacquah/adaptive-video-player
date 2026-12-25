@@ -10,11 +10,9 @@ function fixture(t: TestContext) {
   const element = (tag: string) => window.document.createElement(tag) as unknown as HTMLElement;
   const video = element("video") as HTMLVideoElement;
   const display = {
-    status: element("span"),
     resolution: element("dd"),
     buffer: element("span"),
     rate: element("span"),
-    rateDescription: element("dd"),
   };
   return { video, display };
 }
@@ -90,7 +88,7 @@ test("latest segment rate expires, rejects invalid timing and stays unavailable 
   measurements.recordSegment(125_000, 1000);
   assert.equal(display.resolution.textContent, "960 × 540");
   assert.equal(display.rate.textContent, "—");
-  assert.match(display.rateDescription.textContent!, /native HLS/);
+  assert.equal(display.rate.getAttribute("aria-label"), "Download timing unavailable in native HLS");
   measurements.reset();
-  assert.equal(display.status.textContent, "Waiting for playback");
+  assert.equal(display.rate.getAttribute("aria-label"), "Recent download speed");
 });

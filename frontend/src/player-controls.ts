@@ -3,7 +3,8 @@ export const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
 export function setupPlaybackControls(
   video: HTMLVideoElement,
   soundButton: HTMLButtonElement,
-  speedSelector: HTMLSelectElement,
+  speedSlider: HTMLInputElement,
+  speedValue: HTMLOutputElement,
 ): void {
   const browser = video.ownerDocument.defaultView;
   let muted = true;
@@ -20,7 +21,6 @@ export function setupPlaybackControls(
 
   function showSound(): void {
     const soundOff = video.muted || video.volume === 0;
-    soundButton.textContent = soundOff ? "Sound off" : "Sound on";
     soundButton.setAttribute("aria-pressed", String(!soundOff));
     soundButton.setAttribute("aria-label", soundOff ? "Turn sound on" : "Turn sound off");
     savePreference("muted", String(soundOff));
@@ -29,7 +29,13 @@ export function setupPlaybackControls(
   function showSpeed(): void {
     // Native video controls can also change playback speed.
     const supported = PLAYBACK_SPEEDS.some((value) => value === video.playbackRate);
-    speedSelector.value = supported ? String(video.playbackRate) : "";
+    speedSlider.value = supported ? String(video.playbackRate) : "";
+    const label = supported
+      ? `${Number.isInteger(video.playbackRate) ? video.playbackRate.toFixed(1) : video.playbackRate}x`
+      : "Custom";
+    speedValue.value = label;
+    speedValue.textContent = label;
+    speedSlider.setAttribute("aria-valuetext", label);
     if (supported) savePreference("playback-speed", String(video.playbackRate));
   }
 
@@ -42,8 +48,8 @@ export function setupPlaybackControls(
     if (soundOff && video.volume === 0) video.volume = 1;
     showSound();
   });
-  speedSelector.addEventListener("change", () => {
-    const value = Number(speedSelector.value);
+  speedSlider.addEventListener("input", () => {
+    const value = Number(speedSlider.value);
     if (PLAYBACK_SPEEDS.some((speed) => speed === value)) {
       video.defaultPlaybackRate = value;
       video.playbackRate = value;
@@ -54,6 +60,34 @@ export function setupPlaybackControls(
   video.addEventListener("ratechange", showSpeed);
   showSound();
   showSpeed();
+}
+
+export function setupPlaybackToolbar(shell: HTMLElement): void {
+  const browser = shell.ownerDocument.defaultView;
+  let hideTimer: number | undefined;
+
+  function showTemporarily(): void {
+    if (!browser) return;
+    browser.clearTimeout(hideTimer);
+    shell.classList.add("controls-visible");
+    hideTimer = browser.setTimeout(() => {
+      if (!shell.matches(":focus-within")) shell.classList.remove("controls-visible");
+    }, 2000);
+  }
+
+  shell.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse") showTemporarily();
+  });
+  shell.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") showTemporarily();
+  });
+  shell.addEventListener("focusin", () => {
+    browser?.clearTimeout(hideTimer);
+    shell.classList.add("controls-visible");
+  });
+  shell.addEventListener("focusout", (event) => {
+    if (!shell.contains(event.relatedTarget as Node | null)) showTemporarily();
+  });
 }
 
 export function formatPlaybackTime(seconds: number): string {

@@ -75,6 +75,7 @@ test("delivery mode and manual limit are restored after a page reload", async (t
     url: "http://localhost:3000",
     settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
   });
+
   const windows: Window[] = [];
   t.after(async () => { await Promise.all(windows.map((window) => window.happyDOM.abort())); });
 
@@ -123,4 +124,71 @@ test("delivery mode and manual limit are restored after a page reload", async (t
   assert.equal(autoState.manual.getAttribute("aria-pressed"), "false");
   assert.equal(autoState.settings.getAttribute("aria-hidden"), "true");
   assert.equal(autoState.settings.inert, true);
+});
+
+test("experiment caps apply to one session without overwriting the saved delivery setting", async (t) => {
+  const window = new Window({ url: "http://localhost:3000" });
+  const originalFetch = globalThis.fetch;
+  t.after(async () => { globalThis.fetch = originalFetch; await window.happyDOM.abort(); });
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  window.localStorage.setItem("abr-player:delivery-mode", "manual");
+  window.localStorage.setItem("abr-player:delivery-limit", "1750");
+  const get = <T extends HTMLElement>(tag: string) => window.document.createElement(tag) as unknown as T;
+  const auto = get<HTMLButtonElement>("button");
+  const manual = get<HTMLButtonElement>("button");
+  const slider = get<HTMLInputElement>("input");
+  slider.type = "range";
+  slider.min = "500";
+  slider.max = "5000";
+  slider.step = "250";
+  slider.defaultValue = "1500";
+  const controls = setupDeliveryControls(auto, manual, get("div"), slider, get("span"), get("p"));
+  const source = "/media/test/example/master.m3u8";
+  controls.select(true);
+  assert.match(controls.open(source, 5000), /\/5000\/media/);
+  assert.equal(auto.disabled, true);
+  assert.equal(slider.disabled, true);
+  assert.equal(await controls.setExperimentLimit(500), true);
+  assert.equal(slider.value, "500");
+  assert.equal(window.localStorage.getItem("abr-player:delivery-limit"), "1750");
+  controls.close();
+  assert.equal(slider.value, "1750");
+  assert.match(controls.open(source), /\/1750\/media/);
+  assert.equal(auto.disabled, false);
+});
+
+test("clicking away from the bandwidth thumb animates its value to the selected step", async (t) => {
+  const window = new Window({
+    settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+  });
+  window.document.write(readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8"));
+  t.after(() => window.happyDOM.abort());
+
+  const get = <T extends HTMLElement>(id: string) => window.document.getElementById(id) as unknown as T;
+  const slider = get<HTMLInputElement>("delivery-limit");
+  const frames: Array<(time: number) => void> = [];
+  Object.defineProperty(window, "requestAnimationFrame", {
+    configurable: true,
+    value: (callback: (time: number) => void) => { frames.push(callback); return frames.length; },
+  });
+  Object.defineProperty(window, "cancelAnimationFrame", { configurable: true, value: () => undefined });
+  slider.getBoundingClientRect = () => ({
+    left: 0, top: 0, right: 100, bottom: 44, width: 100, height: 44, x: 0, y: 0, toJSON() {},
+  });
+  const controls = setupDeliveryControls(
+    get("delivery-auto"), get("delivery-manual"), get("delivery-settings"), slider,
+    get("delivery-value"), get("controls-status"),
+  );
+  controls.select(true);
+  const pointer = new window.PointerEvent("pointerdown", {
+    button: 0, clientX: 100, pointerType: "mouse", cancelable: true,
+  });
+  slider.dispatchEvent(pointer);
+  assert.equal(pointer.defaultPrevented, true);
+  assert.equal(frames.length, 1);
+  assert.equal(slider.value, "1500");
+  frames.shift()!(1000);
+  frames.shift()!(1220);
+  assert.equal(slider.value, "5000");
+  assert.equal(get("delivery-value").textContent, "5 Mbps");
 });

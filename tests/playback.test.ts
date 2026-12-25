@@ -125,6 +125,7 @@ test("only current completed main video segments reach the live measurements", (
     start: (native) => actions.push(native ? "native" : "hls.js"),
     reset: () => actions.push("reset"),
     refresh: () => actions.push("refresh"),
+    observe: () => {},
     recordSegment: (bytes, elapsedMs) => readings.push([bytes, elapsedMs]),
   });
   const data = (type = "main", sn: number | string = 1, aborted = false) =>
@@ -147,4 +148,33 @@ test("only current completed main video segments reach the live measurements", (
   assert.deepEqual(readings, [[50_000, 400]]);
   assert.deepEqual(actions, ["hls.js", "refresh", "reset", "hls.js"]);
   playback.select(null);
+});
+
+test("Restart destroys the previous playback and immediately opens a fresh delivery session", (t) => {
+  const p = player(t);
+  const opened: string[] = [];
+  let closed = 0;
+  const playback = setupPlayback(p.video, p.play, p.placeholder, p.status,
+    p.FakeHls as unknown as typeof Hls, {
+      select: () => {},
+      open: (source, limit) => {
+        const scoped = `/delivery/${opened.length}/${limit ?? 0}${source}`;
+        opened.push(scoped);
+        return scoped;
+      },
+      close: () => { closed++; },
+    });
+  playback.select(first);
+  assert.equal(opened.length, 0);
+  p.play.click();
+  const initial = opened[0];
+  const signal = playback.restart(5000);
+  assert(signal && !signal.aborted);
+  assert.equal(opened.length, 2);
+  assert.notEqual(opened[1], initial);
+  assert.match(opened[1], /\/5000\//);
+  assert.deepEqual(p.events, [initial, "attach", "pause", "destroy", "load", opened[1], "attach"]);
+  assert.equal(closed, 1);
+  playback.stop();
+  assert.equal(signal.aborted, true);
 });

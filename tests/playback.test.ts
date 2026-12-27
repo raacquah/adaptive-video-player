@@ -15,6 +15,9 @@ function player(t: TestContext) {
   const play = window.document.createElement("button") as unknown as HTMLButtonElement;
   const placeholder = window.document.createElement("div") as unknown as HTMLElement;
   const status = window.document.createElement("p") as unknown as HTMLElement;
+  const bufferingIndicator = window.document.createElement("div") as unknown as HTMLElement;
+  let paused = true;
+  Object.defineProperty(video, "paused", { configurable: true, get: () => paused });
   const events: string[] = [];
   const attempts: Array<ReturnType<typeof Promise.withResolvers<void>>> = [];
   const engines: FakeHls[] = [];
@@ -32,15 +35,16 @@ function player(t: TestContext) {
     emitError(fatal: boolean) { this.emit("hlsError", { fatal }); }
   }
   video.play = () => {
+    paused = false;
     const attempt = Promise.withResolvers<void>();
     attempts.push(attempt);
     return attempt.promise;
   };
-  video.pause = () => { events.push("pause"); };
+  video.pause = () => { paused = true; events.push("pause"); };
   video.load = () => { events.push("load"); };
-  return { video, play, placeholder, status, events, attempts, engines, FakeHls,
+  return { video, play, placeholder, status, bufferingIndicator, events, attempts, engines, FakeHls,
     setup: (hls?: typeof Hls, metrics?: Parameters<typeof setupPlayback>[6]) =>
-      setupPlayback(video, play, placeholder, status, hls, undefined, metrics) };
+      setupPlayback(video, play, placeholder, status, hls, undefined, metrics, bufferingIndicator) };
 }
 
 test("selection defers loading, repeated Play shares an attempt, and switching cancels stale callbacks", async (t) => {
@@ -48,9 +52,11 @@ test("selection defers loading, repeated Play shares an attempt, and switching c
   const playback = p.setup(p.FakeHls as unknown as typeof Hls);
   playback.select(first);
   assert.equal(p.video.getAttribute("src"), null);
+  assert.equal(p.placeholder.dataset.state, "idle");
   assert.deepEqual(p.events, []);
   p.play.click();
   p.play.click();
+  assert.equal(p.placeholder.dataset.state, "loading");
   assert.deepEqual(p.events, [first, "attach"]);
   assert.equal(p.attempts.length, 1);
 
@@ -58,8 +64,10 @@ test("selection defers loading, repeated Play shares an attempt, and switching c
   assert.deepEqual(p.events, [first, "attach", "pause", "destroy", "load"]);
   assert.equal(p.video.controls, false);
   assert.equal(p.placeholder.hidden, false);
+  assert.equal(p.placeholder.dataset.state, "idle");
   assert.equal(p.status.textContent, "Ready to play");
   p.play.click();
+  assert.equal(p.placeholder.dataset.state, "loading");
   p.engines[0].emitError(true);
   p.attempts[0].resolve();
   await Promise.resolve();
@@ -106,6 +114,7 @@ test("native playback retries a blocked play without replacing the source, then 
   assert.equal(p.video.getAttribute("src"), first);
   p.attempts[0].reject(new DOMException("Blocked", "NotAllowedError"));
   await Promise.resolve();
+  assert.equal(p.placeholder.dataset.state, "idle");
   assert.match(p.status.textContent!, /was blocked/);
   p.play.click();
   assert.equal(p.video.getAttribute("src"), first);
@@ -115,6 +124,32 @@ test("native playback retries a blocked play without replacing the source, then 
   assert.equal(p.video.getAttribute("src"), null);
   assert.deepEqual(p.events, ["pause", "load"]);
   assert.equal(p.status.textContent, "No video loaded");
+});
+
+test("mid-play buffering indicator appears while waiting and clears when playback resumes or stops", async (t) => {
+  const p = player(t);
+  const playback = p.setup(p.FakeHls as unknown as typeof Hls);
+  playback.select(first);
+  p.play.click();
+  p.video.dispatchEvent(new p.video.ownerDocument.defaultView!.Event("waiting"));
+  assert.equal(p.bufferingIndicator.hidden, true);
+
+  p.attempts[0].resolve();
+  await Promise.resolve();
+  assert.equal(p.placeholder.hidden, true);
+  assert.equal(p.bufferingIndicator.hidden, false);
+
+  p.video.dispatchEvent(new p.video.ownerDocument.defaultView!.Event("playing"));
+  assert.equal(p.bufferingIndicator.hidden, true);
+  p.video.dispatchEvent(new p.video.ownerDocument.defaultView!.Event("waiting"));
+  assert.equal(p.bufferingIndicator.hidden, false);
+  p.video.dispatchEvent(new p.video.ownerDocument.defaultView!.Event("pause"));
+  assert.equal(p.bufferingIndicator.hidden, true);
+
+  p.video.dispatchEvent(new p.video.ownerDocument.defaultView!.Event("waiting"));
+  assert.equal(p.bufferingIndicator.hidden, false);
+  playback.select(second);
+  assert.equal(p.bufferingIndicator.hidden, true);
 });
 
 test("only current completed main video segments reach the live measurements", (t) => {
@@ -163,7 +198,7 @@ test("Restart destroys the previous playback and immediately opens a fresh deliv
         return scoped;
       },
       close: () => { closed++; },
-    });
+    }, undefined, p.bufferingIndicator);
   playback.select(first);
   assert.equal(opened.length, 0);
   p.play.click();

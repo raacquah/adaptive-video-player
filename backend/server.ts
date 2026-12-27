@@ -17,6 +17,7 @@ if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port < 1 || port > 65
 const frontendDirectory = new URL("../../frontend/", import.meta.url);
 const mediaRoot = fileURLToPath(new URL("../../media/test", import.meta.url));
 const delivery = createDelivery(mediaRoot);
+export const getDeliveryCounts = delivery.counts;
 const browserScriptsDirectory = new URL("../frontend/", import.meta.url);
 
 // Only these public files are served. Repository files are never request paths.

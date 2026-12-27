@@ -112,5 +112,11 @@ export function createDelivery(root: string, now = Date.now) {
     sessions.clear();
   }
 
-  return { handle, close };
+  function counts(): { retainedSessions: number; activeTransfers: number } {
+    let activeTransfers = 0;
+    for (const session of sessions.values()) activeTransfers += session.transfers;
+    return { retainedSessions: sessions.size, activeTransfers };
+  }
+
+  return { handle, close, counts };
 }

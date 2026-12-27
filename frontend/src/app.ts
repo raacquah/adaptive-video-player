@@ -34,7 +34,8 @@ const measurements = setupPlaybackMeasurements(video, {
   rate: element("measured-rate"),
 });
 const playback = setupPlayback(video, playButton, element("video-placeholder"), element("video-status"),
-  (window as Window & { Hls?: typeof import("hls.js").default }).Hls, delivery, measurements);
+  (window as Window & { Hls?: typeof import("hls.js").default }).Hls, delivery, measurements,
+  element("buffering-indicator"));
 const restartButton = element<HTMLButtonElement>("restart-video");
 restartButton.addEventListener("click", () => playback.restart());
 const experiment = setupNetworkExperiment(video, {

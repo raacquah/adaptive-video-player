@@ -23,6 +23,8 @@ AGENTS.md
 /media/test/.synthetic-motion.*/
 /media/test/synthetic-experiment/
 /media/test/.synthetic-experiment.*/
+/media/test/synthetic-audio/
+/media/test/.synthetic-audio.*/
 
 # Local owner-video package until its publication and storage are decided.
 /media/test/owner-video/

@@ -71,9 +71,21 @@
           <div class="player-shell" id="player-shell">
             <div class="video-frame" id="video-surface">
               <video id="video" aria-label="Video" aria-describedby="video-status" preload="none" playsinline muted></video>
-              <div class="video-placeholder" id="video-placeholder">
+              <div class="video-placeholder" id="video-placeholder" data-state="idle">
+                <svg class="placeholder-art" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <circle class="poster-sun" cx="680" cy="188" r="118" />
+                  <circle class="poster-orbit" cx="680" cy="188" r="150" />
+                  <path class="poster-ridge poster-ridge--back" d="M0 370 135 258l96 78 151-155 154 170 113-112 129 105 93-83 89 78v201H0Z" />
+                  <path class="poster-ridge poster-ridge--front" d="m0 410 142-88 121 72 135-93 138 107 130-115 131 103 104-50 59 32v162H0Z" />
+                  <path class="poster-horizon" d="M0 454q156-31 305 0t312 0q173-32 343 0v86H0Z" />
+                  <path class="poster-highlight" d="m382 273 35-92 43 48m155 106 34-48 38 31M139 322l31-22 26 17" />
+                </svg>
                 <button class="play-symbol" id="play-video" type="button" aria-label="Play" disabled>&#9654;</button>
                 <p id="video-status" role="status">No video loaded</p>
+              </div>
+              <div class="buffering-indicator" id="buffering-indicator" role="status" aria-live="polite" aria-atomic="true" hidden>
+                <span class="buffering-spinner" aria-hidden="true"></span>
+                <span class="sr-only">Buffering video</span>
               </div>
             </div>
             <div class="timeline" role="group" aria-label="Playback timeline">

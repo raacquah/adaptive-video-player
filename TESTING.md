@@ -11,7 +11,7 @@ Statuses distinguish automated checks, device checks and proposed benchmarks. Me
 | Session bandwidth | Auto, Manual and aggregate pacing verified with loopback requests | Verify live changes on Chrome and native iPhone Safari. |
 | Live measurements | iPhone playback, network activity and live readouts confirmed | Compare hls.js readouts against a desktop request trace during rendition changes. |
 | Repeatable network experiments | 150-second fixture, fresh-session Restart and timed cap schedule implemented | Collect complete desktop and iPhone traces and compare rendered switches and recovery. |
-| Benchmarking and release | Loopback delivery benchmark implemented and run | Extend it to sustained load and repeat behind a staged proxy before making hosting claims. |
+| Benchmarking and release | Short and sustained loopback delivery benchmarks implemented | Repeat behind a staged proxy before making hosting claims. |
 
 ## Automated tests
 
@@ -64,6 +64,12 @@ All 29 tests passed on 25 December 2026.
 
 Run `npm run --silent benchmark:delivery` after building and generating the short synthetic fixture. Each load level runs three times against a disposable loopback process. Every capped session concurrently reads two distinct 64 KiB ranges of the same 720p segment, while one additional session runs uncapped. Each response is checked byte for byte. CPU and resident memory are sampled in the server process, and the event-loop monitor uses 10 ms resolution. The latency percentiles use nearest rank.
 
+Run `BENCHMARK_SUSTAINED_SECONDS=180 npm run --silent benchmark:delivery` for three minutes with 32 persistent capped sessions and one uncapped comparison session. The capped sessions repeat the paired ranges and cancel a separate full-segment transfer after its first chunk about once every ten pairs. The uncapped session requests one range about once per second. The JSON reports completed requests, successful cancellations, failures, latency, throughput and server resources. Aggregate throughput counts completed capped range bytes across the measured wall time, including cancellation and the time for in-flight requests to finish.
+
+Add `BENCHMARK_ROTATE_SESSIONS=1` to the sustained command to delete and replace each capped session ID after its planned disconnect. An isolated probe reports retained sessions and active transfers during a transfer, after cancellation and after deletion. During sustained load, the child process samples retained sessions every 50 ms and reports counts before and after final cleanup. Session counts are read through the benchmark's process channel.
+
+Run `BENCHMARK_SUSTAINED_SECONDS=30 BENCHMARK_MIXED_CAPS=1 npm run --silent benchmark:delivery` to interleave 11 sessions at 0.5 Mbps, 11 at 1 Mbps and 10 at 5 Mbps. The JSON reports the request count, median paired throughput and p95 request completion time for each cap. For a matching single-cap comparison, use the same duration and set `BENCHMARK_CAP_KBPS` to 500, 1000 or 5000 in separate runs.
+
 Observed on 24 December 2026 with Node 22.14.0 on arm64 macOS and 8 available CPUs, at a 1 Mbps cap.
 
 | Capped sessions | Completed requests | Median per session | p95 capped request completion | Median uncapped request | Server peak RSS |
@@ -72,7 +78,7 @@ Observed on 24 December 2026 with Node 22.14.0 on arm64 macOS and 8 available CP
 | 8 | 51 | 0.989 Mbps | 1,063 ms | 5.67 ms | 55.2 MiB |
 | 32 | 195 | 0.976 Mbps | 1,086 ms | 8.83 ms | 74.2 MiB |
 
-The uncapped baseline median was 1.57 ms. At 32 capped sessions, aggregate capped throughput was 31.00 Mbps, server CPU time was 302 ms across the three rounds, and p95 event-loop delay was 11.43 ms. At 500 kbps, a separate cancellation probe stopped after 16 KiB and completed the next 64 KiB request in 1.05 seconds. Two additional runs at 0.5 and 5 Mbps also completed all 255 measured requests each. At 32 sessions the medians were 0.496 and 4.707 Mbps, respectively. At 5 Mbps the observed medians across load levels were 4.68–4.75 Mbps. The highest cap is the best starting point for profiling timer and chunk overhead. The workload uses one warm local file. Longer runs are needed to assess sustained load, retained sessions and memory changes.
+The uncapped baseline median was 1.57 ms. At 32 capped sessions, aggregate capped throughput was 31.00 Mbps, server CPU time was 302 ms across the three rounds, and p95 event-loop delay was 11.43 ms. At 500 kbps, a separate cancellation probe stopped after 16 KiB and completed the next 64 KiB request in 1.05 seconds. Two additional runs at 0.5 and 5 Mbps also completed all 255 measured requests each. At 32 sessions the medians were 0.496 and 4.707 Mbps, respectively. At 5 Mbps the observed medians across load levels were 4.68–4.75 Mbps. The highest cap is the best starting point for profiling timer and chunk overhead. Both benchmark modes use one warm local file.
 
 ## Proposed benchmarks
 
@@ -82,8 +88,7 @@ The uncapped baseline median was 1.57 ms. At 32 capped sessions, aggregate cappe
 | Fast–slow–fast adaptation | On longer media, run a fixed cap schedule from fresh sessions and log rendered switches, time at each resolution and switch delay | Choose a meaningful slow phase and diagnose conservative recovery or oscillation. |
 | Stalls and rebuffer ratio | Count post-start stalls, exclude user pauses and seeks, and divide total stall time by playing plus stall time | Reduce playback interruptions under sustained pressure. |
 | Delivered bitrate and segment latency | Record completed media bytes, request timing and rendered rendition separately. Report medians and tail latency | Locate slow requests and calibrate the readout against actual delivery. |
-| Rate accuracy, fairness and isolation | Extend the loopback range benchmark to mixed caps, different response sizes and more clients | Tune grant size and fairness without slowing unrelated sessions. |
-| Concurrent load and cancellation | Run sustained transfers and repeated disconnects. Track throughput, errors, CPU, RSS, event-loop delay and retained sessions | Identify capacity limits and cleanup regressions. |
+| Rate accuracy, fairness and isolation | Repeat the mixed-cap workload with different response sizes and more clients | Tune grant size and fairness without slowing unrelated sessions. |
 | Cache and restart | Compare fresh and repeated sessions and check network requests after a controlled restart | Preserve repeatability when the player or browser already has buffered media. |
 | Proxy behavior | Compare loopback and staged delivery for chunk pacing, caching and time to first byte | Detect proxy buffering before selecting a host. |
 | Device and accessibility regression | Repeat the same trace in Chrome, iPhone Safari and Android; verify keyboard and screen reader behavior | Prioritize browser-specific fixes and preserve explicit unavailable states. |

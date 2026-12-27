@@ -108,6 +108,10 @@ Selecting a different video stops the current stream and clears the timeline. Ea
 
 For a browser check, open the Network panel and filter for `/media/test/`. Select the fixture and confirm the panel stays empty until Play. After playback starts, check duration, seeking, buffer display, pause/resume, speed, mute and fullscreen. Select another entry and check that playback resets and a new selection waits for Play. The fixture is silent. Physical iPhone Safari playback and sustained quality switching under controlled bandwidth require separate checks.
 
+### Audio and video sync
+
+Generate the optional 12-second H.264/AAC fixture with `bash scripts/generate-test-media.sh --audio`. Select **Audio sync fixture** and play at **1×** in Chrome or iPhone Safari. Unmute the player and listen for a beep each time the white square appears. Mute for one pulse to confirm the square continues without sound, then unmute to confirm the beep returns. Set the speed to **1.5×** and seek to about **0:06**. Check the next three pulses for matching sound and picture. The fixture uses synthetic test tones.
+
 ## Live measurements
 
 Resolution comes from frames submitted for display, with the video element’s intrinsic dimensions as a fallback. Buffered video counts only the continuous range ahead of the current position. Download speed uses the latest completed hls.js video segment and includes request time. It clears after 10 seconds without a sample. Native HLS still reports resolution and buffering, with download timing marked unavailable. See [frame callbacks](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback) and [buffered ranges](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/buffered).
@@ -125,6 +129,8 @@ bash scripts/generate-test-media.sh --experiment
 Choose **Network experiment fixture**, keep playback speed at **1×**, and select **Run experiment**. Keep the tab visible for the run. The app opens a fresh session, starts at **5 Mbps**, drops to **0.5 Mbps** at 15 seconds, returns to **5 Mbps** at 75 seconds, and ends the run at 120 seconds. The temporary caps leave your saved Auto or Manual preference intact.
 
 Download the run JSON to compare startup, stalls, rebuffer ratio, frame resolution, time at each resolution, buffered seconds, and completed segment timings. The file records actual acknowledgments for live cap changes and labels interrupted runs. Native HLS omits segment timing. The experiment limits the hls.js buffer target to 12 seconds. Native HLS controls its own buffer.
+
+The stall summary counts intervals between post-start samples where the unpaused playhead stays at the same `currentTime`. The report exports those intervals as `stallIntervals` and uses their combined duration for the stall total and rebuffer ratio. Samples are taken about every 250 ms, so short stalls between samples can be missed. Use the raw `playbackEvents`, `lastFrameAtMs`, `bufferedAhead` and `readyState` to investigate what happened during an interval. Compare stall totals across reports that use the same measurement method.
 
 Outside an experiment, **Restart** clears the existing stream and immediately starts a new session for the same source and delivery setting. Run comparisons from the same browser, device and connection. Use completed runs with all three phases for comparisons.
 

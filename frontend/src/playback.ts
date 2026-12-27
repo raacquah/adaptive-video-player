@@ -7,8 +7,13 @@ const playlistPath = /^\/media\/test\/(?:[\w-]+\/)*[\w-]+\.m3u8$/;
 type Session = {
   engine?: Hls;
   pending: boolean;
+  buffering: boolean;
   lifetime: AbortController;
   onError: () => void;
+  onWaiting: () => void;
+  onPlaying: () => void;
+  onPause: () => void;
+  onEnded: () => void;
 };
 
 export function setupPlayback(
@@ -19,6 +24,7 @@ export function setupPlayback(
   hls: HlsConstructor | undefined,
   delivery?: { select: (hasSource: boolean) => void; open: (source: string, experimentLimit?: number) => string; close: () => void },
   measurements?: ReturnType<typeof setupPlaybackMeasurements>,
+  bufferingIndicator?: HTMLElement,
 ) {
   let source: string | null = null;
   let session: Session | undefined;
@@ -30,14 +36,20 @@ export function setupPlayback(
       previous.lifetime.abort();
       measurements?.reset();
       video.removeEventListener("error", previous.onError);
+      video.removeEventListener("waiting", previous.onWaiting);
+      video.removeEventListener("playing", previous.onPlaying);
+      video.removeEventListener("pause", previous.onPause);
+      video.removeEventListener("ended", previous.onEnded);
       video.pause();
       previous.engine?.destroy();
       video.removeAttribute("src");
       video.load();
       delivery?.close();
     }
+    if (bufferingIndicator) bufferingIndicator.hidden = true;
     video.controls = false;
     placeholder.hidden = false;
+    placeholder.dataset.state = "idle";
     status.textContent = message;
   }
 
@@ -70,14 +82,36 @@ export function setupPlayback(
 
     const active: Session = session ?? {
       pending: false,
+      buffering: false,
       lifetime: new AbortController(),
       onError() {
         if (session === active) reset("Could not load this video. Press Play to try again");
+      },
+      onWaiting() {
+        if (session !== active || video.paused || video.ended) return;
+        active.buffering = true;
+        if (!active.pending && bufferingIndicator) bufferingIndicator.hidden = false;
+      },
+      onPlaying() {
+        if (session !== active) return;
+        active.buffering = false;
+        if (bufferingIndicator) bufferingIndicator.hidden = true;
+      },
+      onPause() {
+        if (session !== active) return;
+        active.buffering = false;
+        if (bufferingIndicator) bufferingIndicator.hidden = true;
+      },
+      onEnded() {
+        if (session !== active) return;
+        active.buffering = false;
+        if (bufferingIndicator) bufferingIndicator.hidden = true;
       },
     };
     const starting = !session;
     session = active;
     active.pending = true;
+    placeholder.dataset.state = "loading";
     status.textContent = "Loading video…";
 
     try {
@@ -85,6 +119,10 @@ export function setupPlayback(
         const playlist = delivery?.open(source, experimentLimit) ?? source;
         measurements?.start(!engine);
         video.addEventListener("error", active.onError);
+        video.addEventListener("waiting", active.onWaiting);
+        video.addEventListener("playing", active.onPlaying);
+        video.addEventListener("pause", active.onPause);
+        video.addEventListener("ended", active.onEnded);
         if (engine) {
           // A bounded buffer lets the scheduled slow phase affect an experiment run.
           active.engine = experimentLimit === undefined
@@ -118,10 +156,14 @@ export function setupPlayback(
       const moveFocus = video.ownerDocument.activeElement === playButton;
       status.textContent = "";
       placeholder.hidden = true;
+      if (bufferingIndicator) bufferingIndicator.hidden = !(active.buffering && !video.paused && !video.ended);
       if (moveFocus) video.focus({ preventScroll: true });
     } catch (error) {
       if (session !== active) return;
       if (error instanceof Error && error.name === "NotAllowedError") {
+        active.buffering = false;
+        if (bufferingIndicator) bufferingIndicator.hidden = true;
+        placeholder.dataset.state = "idle";
         status.textContent = "Playback was blocked. Press Play to try again";
       } else {
         active.onError();

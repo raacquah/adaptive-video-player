@@ -86,8 +86,9 @@ test("delivery mode and manual limit are restored after a page reload", async (t
     const manual = get<HTMLButtonElement>("delivery-manual");
     const slider = get<HTMLInputElement>("delivery-limit");
     const settings = get("delivery-settings");
-    const controls = setupDeliveryControls(auto, manual, settings, slider, get("delivery-value"), get("controls-status"));
-    return { auto, manual, slider, settings, controls };
+    const value = get("delivery-value");
+    const controls = setupDeliveryControls(auto, manual, settings, slider, value, get("controls-status"));
+    return { auto, manual, slider, settings, value, controls };
   }
 
   const firstWindow = createWindow();
@@ -124,6 +125,30 @@ test("delivery mode and manual limit are restored after a page reload", async (t
   assert.equal(autoState.manual.getAttribute("aria-pressed"), "false");
   assert.equal(autoState.settings.getAttribute("aria-hidden"), "true");
   assert.equal(autoState.settings.inert, true);
+
+  const source = "/media/test/example/master.m3u8";
+  for (const [mode, saved, expected] of [
+    ["manual", "750", 800],
+    ["manual", "1750", 1800],
+    ["manual", "760", 1500],
+    ["manual", "5250", 1500],
+    ["auto", "4750", 4800],
+  ] as const) {
+    const restoredWindow = createWindow();
+    windows.push(restoredWindow);
+    restoredWindow.localStorage.setItem("abr-player:delivery-mode", mode);
+    restoredWindow.localStorage.setItem("abr-player:delivery-limit", saved);
+    const restored = controlsFor(restoredWindow);
+    restored.controls.select(true);
+    if (mode === "auto") {
+      assert.equal(restored.auto.getAttribute("aria-pressed"), "true");
+      restored.manual.click();
+    }
+    assert.equal(restored.slider.value, String(expected), `restoring ${saved} kbps`);
+    assert.equal(restored.value.textContent, `${expected / 1000} Mbps`);
+    assert.equal(restored.slider.getAttribute("aria-valuetext"), restored.value.textContent);
+    assert.match(restored.controls.open(source), new RegExp(`/${expected}/media/test/`));
+  }
 });
 
 test("experiment caps apply to one session without overwriting the saved delivery setting", async (t) => {
@@ -140,7 +165,7 @@ test("experiment caps apply to one session without overwriting the saved deliver
   slider.type = "range";
   slider.min = "500";
   slider.max = "5000";
-  slider.step = "250";
+  slider.step = "100";
   slider.defaultValue = "1500";
   const controls = setupDeliveryControls(auto, manual, get("div"), slider, get("span"), get("p"));
   const source = "/media/test/example/master.m3u8";
@@ -152,8 +177,8 @@ test("experiment caps apply to one session without overwriting the saved deliver
   assert.equal(slider.value, "500");
   assert.equal(window.localStorage.getItem("abr-player:delivery-limit"), "1750");
   controls.close();
-  assert.equal(slider.value, "1750");
-  assert.match(controls.open(source), /\/1750\/media/);
+  assert.equal(slider.value, "1800");
+  assert.match(controls.open(source), /\/1800\/media/);
   assert.equal(auto.disabled, false);
 });
 

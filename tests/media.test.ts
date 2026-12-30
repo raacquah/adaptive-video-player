@@ -6,6 +6,7 @@ import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { serveMedia } from "../backend/media.ts";
 
 test("media GET, HEAD, ranges, missing/private files, symlink escapes and cancellation", { timeout: 10_000 }, async (t) => {
@@ -73,14 +74,22 @@ test("media GET, HEAD, ranges, missing/private files, symlink escapes and cancel
     response.resume();
   }
 
-  await new Promise<void>((resolve, reject) => {
+  const slowClient = await new Promise<ReturnType<typeof get>>((resolve, reject) => {
     const client = get(`${base}/media/test/large.m4s`, (response) => {
       assert.equal(response.statusCode, 200);
       assert.equal(response.headers["content-type"], "video/iso.segment");
-      response.once("data", () => { client.destroy(); resolve(); });
+      response.once("data", () => {
+        response.pause();
+        resolve(client);
+      });
       response.on("error", reject);
     });
     client.on("error", reject);
   });
+  // Let the large transfer encounter backpressure before closing the client.
+  await delay(100);
+  assert.equal(slowClient.destroyed, false);
+  slowClient.destroy();
   assert.equal(await cancelled.promise, true);
+  assert.equal(await (await fetch(`${base}/media/test/init.mp4`)).text(), "0123456789");
 });

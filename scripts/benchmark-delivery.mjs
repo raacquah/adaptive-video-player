@@ -10,8 +10,11 @@ const fixture = "/media/test/synthetic-motion/720p/segment-000.m4s";
 const sampleBytes = 65_536;
 const repetitions = 3;
 const loads = [1, 8, 32];
-const sustainedSessions = 32;
+const defaultSustainedSessions = 32;
+// The server allows 256 delivery sessions, including the uncapped probe.
+const maxCappedSessions = 255;
 const mixedCapsKbps = [500, 1000, 5000];
+const shortRangeBytes = 16_384;
 
 async function runServer() {
   // The development server and browser state are independent of this child process.
@@ -58,11 +61,17 @@ function percentile(values, p) {
   return sorted[Math.ceil(sorted.length * p) - 1] ?? null;
 }
 
-async function runSustained({ seconds, capsKbps, rotate, session, download, disconnect, remove, sample }) {
-  const capped = Array.from({ length: sustainedSessions }, session);
+async function runSustained({ seconds, sessionCount, capsKbps, unequal, rotate, session, download, disconnect, remove, sample }) {
+  const capped = Array.from({ length: sessionCount }, session);
   const uncapped = session();
+  const pairBytes = 2 * sampleBytes;
+  const firstRangeBytes = unequal ? shortRangeBytes : sampleBytes;
+  const ranges = [
+    { offset: 0, bytes: firstRangeBytes },
+    { offset: firstRangeBytes, bytes: pairBytes - firstRangeBytes },
+  ];
   const groups = new Map(capsKbps.map((capKbps) => [capKbps, {
-    cappedSessions: 0, completionTimes: [], sessionRates: [], disconnects: 0,
+    cappedSessions: 0, rangeTimes: [[], []], sessionRates: [], disconnects: 0, shortFinishedFirst: 0,
   }]));
   const autoTimes = [];
   const failureExamples = [];
@@ -91,12 +100,19 @@ async function runSustained({ seconds, capsKbps, rotate, session, download, disc
     while (performance.now() < deadline) {
       const path = capped[index];
       const began = performance.now();
-      const transfers = await Promise.all([0, sampleBytes].map((offset) =>
-        measure(() => download(path, capKbps, offset)),
-      ));
-      group.completionTimes.push(...transfers.filter(Boolean).map(({ elapsedMs }) => elapsedMs));
-      if (transfers.every(Boolean)) {
-        group.sessionRates.push(2 * sampleBytes * 8 / (performance.now() - began) / 1000);
+      // Alternate submission order across pairs and workers for unequal ranges.
+      const order = unequal && (pairs + index) % 2 === 1 ? [1, 0] : [0, 1];
+      const transfers = await Promise.all(order.map(async (rangeIndex) => {
+        const { offset, bytes } = ranges[rangeIndex];
+        const result = await measure(() => download(path, capKbps, offset, bytes));
+        if (result) group.rangeTimes[rangeIndex].push(result.elapsedMs);
+        return result;
+      }));
+      const short = transfers[order[0]];
+      const long = transfers[order[1]];
+      if (short && long) {
+        group.sessionRates.push(pairBytes * 8 / (performance.now() - began) / 1000);
+        if (unequal && short.completedAt < long.completedAt) group.shortFinishedFirst++;
       }
       pairs++;
       // Stagger disconnects so sessions continue to overlap throughout the run.
@@ -127,15 +143,27 @@ async function runSustained({ seconds, capsKbps, rotate, session, download, disc
   const beforeFinalDeletion = rotate ? await sample("counts") : null;
   await Promise.all([...capped, uncapped].map((path) => measure(() => remove(path))));
   const afterFinalDeletion = rotate ? await sample("counts") : null;
-  const cappedTimes = Array.from(groups.values()).flatMap((group) => group.completionTimes);
+  const cappedTimes = Array.from(groups.values()).flatMap((group) => group.rangeTimes.flat());
+  const completedCappedBytes = Array.from(groups.values()).reduce((total, group) =>
+    total + ranges.reduce((bytes, range, index) => bytes + range.bytes * group.rangeTimes[index].length, 0), 0);
   const sessionRates = Array.from(groups.values()).flatMap((group) => group.sessionRates);
   const byCap = Array.from(groups, ([capKbps, group]) => ({
     capKbps,
     cappedSessions: group.cappedSessions,
-    completedCappedRequests: group.completionTimes.length,
+    completedCappedRequests: group.rangeTimes[0].length + group.rangeTimes[1].length,
     plannedDisconnectsCompleted: group.disconnects,
     medianSessionMbps: percentile(group.sessionRates, 0.5),
-    p95CompletionMs: percentile(group.completionTimes, 0.95),
+    p95CompletionMs: percentile(group.rangeTimes.flat(), 0.95),
+    ...(unequal ? {
+      completedPairs: group.sessionRates.length,
+      shortFinishedFirst: group.shortFinishedFirst,
+      byRange: ranges.map(({ bytes }, index) => ({
+        bytes,
+        completedRequests: group.rangeTimes[index].length,
+        medianCompletionMs: percentile(group.rangeTimes[index], 0.5),
+        p95CompletionMs: percentile(group.rangeTimes[index], 0.95),
+      })),
+    } : {}),
   }));
 
   return {
@@ -149,12 +177,12 @@ async function runSustained({ seconds, capsKbps, rotate, session, download, disc
     failedRequests,
     failureExamples,
     medianSessionMbps: percentile(sessionRates, 0.5),
-    aggregateCappedMbps: cappedTimes.length * sampleBytes * 8 / elapsedMs / 1000,
+    aggregateCappedMbps: completedCappedBytes * 8 / elapsedMs / 1000,
     p95CappedCompletionMs: percentile(cappedTimes, 0.95),
     medianConcurrentAutoMs: percentile(autoTimes, 0.5),
     p95ConcurrentAutoMs: percentile(autoTimes, 0.95),
     resources,
-    ...(byCap.length > 1 ? { byCap } : {}),
+    ...(byCap.length > 1 || unequal ? { byCap } : {}),
     ...(rotate ? { retention: { rotations, beforeFinalDeletion, afterFinalDeletion } } : {}),
   };
 }
@@ -193,10 +221,20 @@ async function runBenchmark() {
   if (!Number.isSafeInteger(sustainedSeconds) || sustainedSeconds < 0) {
     throw new Error("BENCHMARK_SUSTAINED_SECONDS must be a nonnegative integer.");
   }
+  const sessionCountValue = process.env.BENCHMARK_CAPPED_SESSIONS;
+  const sessionCount = Number(sessionCountValue ?? defaultSustainedSessions);
+  if (!Number.isInteger(sessionCount) || sessionCount < 1 || sessionCount > maxCappedSessions) {
+    throw new Error(`BENCHMARK_CAPPED_SESSIONS must be an integer from 1 to ${maxCappedSessions}.`);
+  }
+  if (sessionCountValue !== undefined && sustainedSeconds === 0) {
+    throw new Error("A custom capped session count requires a sustained duration.");
+  }
   const rotate = process.env.BENCHMARK_ROTATE_SESSIONS === "1";
   const mixed = process.env.BENCHMARK_MIXED_CAPS === "1";
+  const unequal = process.env.BENCHMARK_UNEQUAL_RANGES === "1";
   if (rotate && sustainedSeconds === 0) throw new Error("Session rotation requires a sustained duration.");
   if (mixed && sustainedSeconds === 0) throw new Error("Mixed caps require a sustained duration.");
+  if (unequal && sustainedSeconds === 0) throw new Error("Unequal ranges require a sustained duration.");
   const capsKbps = mixed ? mixedCapsKbps : [capKbps];
   const base = `http://127.0.0.1:${port}`;
   const child = fork(new URL(import.meta.url), ["--server"], {
@@ -221,17 +259,18 @@ async function runBenchmark() {
     const response = await http(`${path}/cap`, { method: "DELETE" });
     if (response.status !== 204) throw new Error(`Session cleanup returned HTTP ${response.status}`);
   }
-  async function download(path, kbps, offset = 0) {
+  async function download(path, kbps, offset = 0, bytes = sampleBytes) {
     const start = performance.now();
     const response = await http(`${path}/${kbps}${fixture}`, {
-      headers: { Range: `bytes=${offset}-${offset + sampleBytes - 1}` },
+      headers: { Range: `bytes=${offset}-${offset + bytes - 1}` },
     });
     const headersMs = performance.now() - start;
     const data = Buffer.from(await response.arrayBuffer());
-    if (response.status !== 206 || !data.equals(source.subarray(offset, offset + sampleBytes))) {
+    if (response.status !== 206 || !data.equals(source.subarray(offset, offset + bytes))) {
       throw new Error(`Incorrect range response (HTTP ${response.status}, ${data.length} bytes)`);
     }
-    return { headersMs, elapsedMs: performance.now() - start };
+    const completedAt = performance.now();
+    return { headersMs, elapsedMs: completedAt - start, completedAt };
   }
   async function disconnect(path, kbps, beforeCancel) {
     const response = await http(`${path}/${kbps}${fixture}`);
@@ -268,19 +307,22 @@ async function runBenchmark() {
         ? await checkDisconnectRetention({ path: session(), capKbps: capsKbps[0], disconnect, remove, sample })
         : null;
       const sustained = await runSustained({
-        seconds: sustainedSeconds, capsKbps, rotate, session, download, disconnect, remove, sample,
+        seconds: sustainedSeconds, sessionCount, capsKbps, unequal, rotate, session, download, disconnect, remove, sample,
       });
       console.log(JSON.stringify({
         environment,
-        workload: { fixture, sampleBytes, ...(mixed ? { capsKbps } : { capKbps }) },
+        workload: {
+          fixture, sampleBytes, ...(mixed ? { capsKbps } : { capKbps }),
+          ...(unequal ? { cappedRangeBytes: [shortRangeBytes, 2 * sampleBytes - shortRangeBytes] } : {}),
+        },
         autoBaselineMedianMs,
         ...(rotate ? { disconnectRetention } : {}),
         sustained,
       }, null, 2));
       if (sustained.failedRequests || (rotate && (
         !disconnectRetention.passed || sustained.retention.afterFinalDeletion.retainedSessions !== 0
-        || sustained.resources.peakSampledRetainedSessions > sustainedSessions + 1
-        || sustained.retention.beforeFinalDeletion.retainedSessions > sustainedSessions + 1
+        || sustained.resources.peakSampledRetainedSessions > sessionCount + 1
+        || sustained.retention.beforeFinalDeletion.retainedSessions > sessionCount + 1
       ))) process.exitCode = 1;
       return;
     }

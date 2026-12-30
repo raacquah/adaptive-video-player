@@ -27,7 +27,7 @@ All 29 tests passed on 25 December 2026.
 | `delivery-controls.test.ts` | Experiment limits apply without changing saved conditions | Verify restoration after stopping on a device. |
 | `delivery-controls.test.ts` | Track clicks animate to the selected bandwidth step | Test mouse and touch adjustments in real browsers. |
 | `delivery.test.ts` | Aggregate pacing, isolation, live updates, disconnects and expiry | Measure timing and fairness under many concurrent sessions. |
-| `media.test.ts` | GET/HEAD, ranges, missing/private files, traversal, symlinks and cancellation | Exercise large transfers to slow clients and measure memory after cancellation. |
+| `media.test.ts` | GET/HEAD, ranges, missing/private files, traversal, symlinks, and cancellation when a reader pauses during a 64 MiB transfer | Repeat the cancellation smoke check behind the eventual proxy. |
 | `playback.test.ts` | Deferred load, duplicate Play and stale callbacks | Compare with requests observed in Chrome and native Safari. |
 | `playback.test.ts` | Invalid, empty and unsupported sources | Verify actual error recovery after a missing segment or interrupted connection. |
 | `playback.test.ts` | Native blocked Play retry and source cleanup | Repeat on a physical iPhone. |
@@ -70,6 +70,10 @@ Add `BENCHMARK_ROTATE_SESSIONS=1` to the sustained command to delete and replace
 
 Run `BENCHMARK_SUSTAINED_SECONDS=30 BENCHMARK_MIXED_CAPS=1 npm run --silent benchmark:delivery` to interleave 11 sessions at 0.5 Mbps, 11 at 1 Mbps and 10 at 5 Mbps. The JSON reports the request count, median paired throughput and p95 request completion time for each cap. For a matching single-cap comparison, use the same duration and set `BENCHMARK_CAP_KBPS` to 500, 1000 or 5000 in separate runs.
 
+Add `BENCHMARK_UNEQUAL_RANGES=1` to pair a 16 KiB range with a 112 KiB range. Each pair still transfers 128 KiB, and the client alternates which request it submits first. For each cap, the JSON reports median and p95 completion by range size and counts how many completed pairs finished the shorter read first. The uncapped probe still reads 64 KiB.
+
+Set `BENCHMARK_CAPPED_SESSIONS=64` or `96` to change the sustained load. It defaults to 32 and accepts up to 255 capped sessions, leaving one slot for the uncapped probe. For a scaling comparison, run each count separately with the same duration and options.
+
 Observed on 24 December 2026 with Node 22.14.0 on arm64 macOS and 8 available CPUs, at a 1 Mbps cap.
 
 | Capped sessions | Completed requests | Median per session | p95 capped request completion | Median uncapped request | Server peak RSS |
@@ -88,7 +92,6 @@ The uncapped baseline median was 1.57 ms. At 32 capped sessions, aggregate cappe
 | Fast–slow–fast adaptation | On longer media, run a fixed cap schedule from fresh sessions and log rendered switches, time at each resolution and switch delay | Choose a meaningful slow phase and diagnose conservative recovery or oscillation. |
 | Stalls and rebuffer ratio | Count post-start stalls, exclude user pauses and seeks, and divide total stall time by playing plus stall time | Reduce playback interruptions under sustained pressure. |
 | Delivered bitrate and segment latency | Record completed media bytes, request timing and rendered rendition separately. Report medians and tail latency | Locate slow requests and calibrate the readout against actual delivery. |
-| Rate accuracy, fairness and isolation | Repeat the mixed-cap workload with different response sizes and more clients | Tune grant size and fairness without slowing unrelated sessions. |
 | Cache and restart | Compare fresh and repeated sessions and check network requests after a controlled restart | Preserve repeatability when the player or browser already has buffered media. |
 | Proxy behavior | Compare loopback and staged delivery for chunk pacing, caching and time to first byte | Detect proxy buffering before selecting a host. |
 | Device and accessibility regression | Repeat the same trace in Chrome, iPhone Safari and Android; verify keyboard and screen reader behavior | Prioritize browser-specific fixes and preserve explicit unavailable states. |

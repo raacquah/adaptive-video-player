@@ -14,13 +14,15 @@ export function setupDeliveryControls(
   const minimum = Number(slider.min);
   const maximum = Number(slider.max);
   const step = Number(slider.step) || 1;
+  const legacyStepKbps = 250;
   try {
     storage = browser?.localStorage ?? null;
     savedMode = storage?.getItem("abr-player:delivery-mode") ?? null;
     const savedLimit = Number(storage?.getItem("abr-player:delivery-limit"));
     if (Number.isInteger(savedLimit) && savedLimit >= minimum && savedLimit <= maximum
-      && (savedLimit - minimum) % step === 0) {
-      manualLimit = savedLimit;
+      && ((savedLimit - minimum) % step === 0 || savedLimit % legacyStepKbps === 0)) {
+      // Use the same supported step for the slider and the first delivery request.
+      manualLimit = minimum + Math.round((savedLimit - minimum) / step) * step;
     }
   } catch { /* Delivery preferences are optional. */ }
   slider.value = String(manualLimit);

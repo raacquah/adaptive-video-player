@@ -22,14 +22,20 @@ function player(t: TestContext) {
   const attempts: Array<ReturnType<typeof Promise.withResolvers<void>>> = [];
   const engines: FakeHls[] = [];
   class FakeHls {
-    static Events = { ERROR: "hlsError", FRAG_LOADED: "loaded", FRAG_BUFFERED: "buffered" };
+    static Events = {
+      ERROR: "hlsError", FRAG_LOADED: "loaded", FRAG_BUFFERED: "buffered",
+      MANIFEST_PARSED: "parsed", LEVEL_SWITCHING: "switching",
+    };
     static isSupported = () => true;
     listeners = new Map<string, (event: string, data: unknown) => void>();
 
-    constructor() { engines.push(this); }
+    startLevel = -1;
+    loadLevel = -1;
+    constructor(readonly config?: Partial<Hls["config"]>) { engines.push(this); }
     on(event: string, listener: (event: string, data: unknown) => void) { this.listeners.set(event, listener); }
     loadSource(source: string) { events.push(source); }
     attachMedia() { events.push("attach"); }
+    startLoad() { events.push("start-load"); }
     destroy() { events.push("destroy"); }
     emit(event: string, data?: unknown) { this.listeners.get(event)?.(event, data); }
     emitError(fatal: boolean) { this.emit("hlsError", { fatal }); }
@@ -212,4 +218,29 @@ test("Restart destroys the previous playback and immediately opens a fresh deliv
   assert.equal(closed, 1);
   playback.stop();
   assert.equal(signal.aborted, true);
+});
+
+test("fixed experiment selects its rendition before media loading and fails if the engine switches", (t) => {
+  const p = player(t);
+  const playback = p.setup(p.FakeHls as unknown as typeof Hls);
+  playback.select(first);
+  assert.equal(playback.supportsFixedRendition(), true);
+  const lifetime = playback.restart(5000, 720);
+  assert.ok(lifetime);
+  const engine = p.engines[0]!;
+  assert.equal(engine.config?.autoStartLoad, false);
+  assert.equal(engine.config?.preserveManualLevelOnError, true);
+  assert.ok(!p.events.includes("start-load"));
+  engine.emit("parsed", { levels: [{ height: 360 }, { height: 720 }] });
+  assert.equal(engine.startLevel, 1);
+  assert.equal(engine.loadLevel, 1);
+  assert.equal(p.events.at(-1), "start-load");
+  engine.emit("switching", { height: 360 });
+  assert.equal(lifetime.reason, "playback-error");
+  assert.equal(p.video.getAttribute("src"), null);
+
+  const unavailable = playback.restart(5000, 720);
+  p.engines[1]!.emit("parsed", { levels: [{ height: 360 }] });
+  assert.equal(unavailable?.reason, "playback-error");
+  assert.match(p.status.textContent ?? "", /does not have a 720p rendition/);
 });

@@ -178,6 +178,13 @@ test("experiment caps apply to one session without overwriting the saved deliver
   assert.equal(window.localStorage.getItem("abr-player:delivery-limit"), "1750");
   controls.close();
   assert.equal(slider.value, "1800");
+  assert.match(controls.open(source, 0), /\/0\/media/);
+  assert.equal(manual.disabled, true);
+  assert.equal(slider.disabled, true);
+  assert.equal(await controls.setExperimentLimit(500), false);
+  assert.equal(window.localStorage.getItem("abr-player:delivery-mode"), "manual");
+  assert.equal(window.localStorage.getItem("abr-player:delivery-limit"), "1750");
+  controls.close();
   assert.match(controls.open(source), /\/1800\/media/);
   assert.equal(auto.disabled, false);
 });

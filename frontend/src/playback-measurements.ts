@@ -22,7 +22,7 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
   const frameCallbacks = typeof video.requestVideoFrameCallback === "function";
 
   function setResolution(width: number, height: number): void {
-    const text = width > 0 && height > 0 ? `${width} × ${height}` : "—";
+    const text = width > 0 && height > 0 ? `${width} × ${height}` : "N/A";
     if (display.resolution.textContent !== text) display.resolution.textContent = text;
   }
 
@@ -41,8 +41,8 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
     if (previous?.frame !== undefined) video.cancelVideoFrameCallback(previous.frame);
     clearTimeout(previous?.expiry);
     setResolution(0, 0);
-    display.buffer.textContent = "—";
-    display.rate.textContent = "—";
+    display.buffer.textContent = "N/A";
+    display.rate.textContent = "N/A";
     display.rate.setAttribute("aria-label", "Recent download speed");
   }
 
@@ -69,7 +69,7 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
     if (!Number.isFinite(mbps)) return;
     display.rate.textContent = mbps < 0.01 ? "<0.01" : mbps.toFixed(2);
     clearTimeout(current.expiry);
-    current.expiry = setTimeout(() => { display.rate.textContent = "—"; }, sampleLifetimeMs);
+    current.expiry = setTimeout(() => { display.rate.textContent = "N/A"; }, sampleLifetimeMs);
     observer?.({ kind: "segment", bytes, elapsedMs });
   }
 
@@ -80,5 +80,10 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
     observer = listener;
   }
 
-  return { start, reset, refresh, recordSegment, observe };
+  function engine(): "native" | "hls.js" | null {
+    if (!current) return null;
+    return current.native ? "native" : "hls.js";
+  }
+
+  return { start, reset, refresh, recordSegment, observe, engine };
 }

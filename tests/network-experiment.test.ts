@@ -3,6 +3,7 @@ import test from "node:test";
 import { Window } from "happy-dom";
 import { measurePlayheadStalls, setupNetworkExperiment } from "../frontend/src/network-experiment.ts";
 import type { PlaybackObservation } from "../frontend/src/playback-measurements.ts";
+import type { ReadSession } from "../frontend/src/session-measurements.ts";
 
 test("experiment schedules both cap changes and exports observed playback and request metrics", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setInterval", "setTimeout"], now: 0 });
@@ -10,12 +11,14 @@ test("experiment schedules both cap changes and exports observed playback and re
   t.after(() => window.happyDOM.abort());
   const create = <T extends HTMLElement>(name: string) => window.document.createElement(name) as unknown as T;
   const video = create<HTMLVideoElement>("video");
+  let readSession: ReadSession | undefined;
   const controls = {
     panel: create("section"),
     run: create<HTMLButtonElement>("button"),
     stop: create<HTMLButtonElement>("button"),
     status: create("p"),
     download: create<HTMLAnchorElement>("a"),
+    onSession(read: ReadSession) { readSession = read; },
   };
   let currentTime = 0;
   let advancingSince: number | undefined;
@@ -60,6 +63,7 @@ test("experiment schedules both cap changes and exports observed playback and re
   controls.run.click();
   assert.deepEqual(caps, [5000]);
   assert.equal(controls.run.disabled, true);
+  assert.equal(readSession?.().status, "running");
   tick(400);
   frame(640, 360, 0);
   advancingSince = Date.now();
@@ -101,6 +105,11 @@ test("experiment schedules both cap changes and exports observed playback and re
   assert.equal(report.rebufferRatio, 250 / 119_600);
   assert.equal(report.renderedSwitches, 1);
   assert.equal(report.deliveredMbps, 0.01);
+  const session = readSession?.();
+  assert.equal(session?.status, "completed");
+  assert.equal(session?.mode, "simulation");
+  assert.deepEqual(session?.capChanges, report.phases);
+  assert.deepEqual(session?.segments, report.segments);
   assert.equal(report.timeAtResolution["640x360"], 1);
   assert.deepEqual(report.playbackEvents, [
     { type: "playing", atMs: 400, currentTime: 0 },

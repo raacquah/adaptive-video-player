@@ -5,6 +5,9 @@ import { setupTimeline, setupPlaybackControls, setupPlaybackToolbar } from "./pl
 import { setupDeliveryControls } from "./delivery-controls.js";
 import { setupPlaybackMeasurements } from "./playback-measurements.js";
 import { setupNetworkExperiment } from "./network-experiment.js";
+import { setupNetworkTest } from "./network-test.js";
+import { setupHistory } from "./history.js";
+import { setupDiagnostics } from "./diagnostics.js";
 import { setupPlayback } from "./playback.js";
 import { setupFullscreen } from "./fullscreen.js";
 
@@ -22,6 +25,64 @@ function createVideoOption(label: string, value: string): HTMLOptionElement {
 }
 
 const video = element<HTMLVideoElement>("video");
+const fullscreenButton = element<HTMLButtonElement>("fullscreen-toggle");
+const tabs = Array.from(element("application-tabs").querySelectorAll<HTMLButtonElement>('[role="tab"]'), (button) => ({
+  button,
+  panel: element(button.getAttribute("aria-controls")!),
+}));
+let selectedTab = tabs[0]!;
+const activeExperiment = element("active-experiment");
+const activeExperimentStatus = element("active-experiment-status");
+const stopActiveExperiment = element<HTMLButtonElement>("stop-active-experiment");
+const stopExperiment = element<HTMLButtonElement>("stop-experiment");
+const networkTestToggle = element<HTMLButtonElement>("network-test-toggle");
+const networkTestToggleLabel = element("network-test-toggle-label");
+const networkTestResult = element("network-test-result");
+const diagnostics = setupDiagnostics(element("panel-diagnostics"), (session, saved) => history.showSave(session, saved));
+const history = setupHistory(element("panel-history"), {
+  open(record) {
+    diagnostics.showSaved(record.session, record.connectionLabel);
+    selectTab(tabs.find(({ panel }) => panel.id === "panel-diagnostics")!);
+  },
+  removeFromDiagnostics: diagnostics.removeSaved,
+  sourceName: (id) => catalog.find((entry) => entry.id === id)?.title ?? id,
+});
+
+function updateActiveExperiment(): void {
+  activeExperiment.hidden = !activeExperimentStatus.textContent || selectedTab.button.id === "tab-lab";
+  if (activeExperiment.hidden && document.activeElement === stopActiveExperiment) selectedTab.button.focus();
+}
+
+function selectTab(tab: typeof selectedTab): void {
+  if (tab === selectedTab || fullscreenButton.getAttribute("aria-pressed") === "true") return;
+  selectedTab.button.setAttribute("aria-selected", "false");
+  selectedTab.button.tabIndex = -1;
+  selectedTab.panel.hidden = true;
+  selectedTab = tab;
+  tab.button.setAttribute("aria-selected", "true");
+  tab.button.tabIndex = 0;
+  tab.panel.hidden = false;
+  tab.button.focus();
+  updateActiveExperiment();
+  diagnostics.update();
+  if (tab.panel.id === "panel-history") void history.refresh();
+}
+
+for (const [index, tab] of tabs.entries()) {
+  tab.button.addEventListener("click", () => selectTab(tab));
+  tab.button.addEventListener("keydown", (event) => {
+    switch (event.key) {
+      case "ArrowLeft": selectTab(tabs[(index + tabs.length - 1) % tabs.length]!); break;
+      case "ArrowRight": selectTab(tabs[(index + 1) % tabs.length]!); break;
+      case "Home": selectTab(tabs[0]!); break;
+      case "End": selectTab(tabs[tabs.length - 1]!); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+}
+stopActiveExperiment.addEventListener("click", () => stopExperiment.click());
+
 const playButton = element<HTMLButtonElement>("play-video");
 const delivery = setupDeliveryControls(
   element<HTMLButtonElement>("delivery-auto"), element<HTMLButtonElement>("delivery-manual"),
@@ -38,13 +99,47 @@ const playback = setupPlayback(video, playButton, element("video-placeholder"), 
   element("buffering-indicator"));
 const restartButton = element<HTMLButtonElement>("restart-video");
 restartButton.addEventListener("click", () => playback.restart());
+const networkTest = setupNetworkTest(video, playback, measurements, (read) => {
+  const session = read();
+  const running = session.status === "running";
+  networkTestToggle.dataset.running = String(running);
+  networkTestToggleLabel.textContent = running ? "Stop network test" : "Start network test";
+  networkTestToggle.disabled = !running && !current?.playlistUrl;
+  networkTestResult.textContent = running
+    ? "Uncapped network test running"
+    : `Network test · ${session.outcome}.`;
+  diagnostics.setSession(read);
+});
+networkTestToggle.addEventListener("click", () => {
+  if (networkTestToggle.dataset.running === "true") {
+    networkTest.stop();
+    return;
+  }
+  if (!current?.playlistUrl) return;
+  if (video.playbackRate !== 1) {
+    networkTestResult.textContent = "Set playback speed to 1× before starting.";
+    return;
+  }
+  networkTest.start(current.id);
+});
 const experiment = setupNetworkExperiment(video, {
   panel: element("network-experiment"),
   run: element<HTMLButtonElement>("run-experiment"),
-  stop: element<HTMLButtonElement>("stop-experiment"),
+  stop: stopExperiment,
   status: element("experiment-status"),
   download: element<HTMLAnchorElement>("experiment-result"),
-}, { restart: playback.restart, stop: playback.stop, setLimit: delivery.setExperimentLimit, observe: measurements.observe });
+  rendition: element<HTMLSelectElement>("experiment-rendition"),
+  renditionNote: element("experiment-rendition-note"),
+  onActiveStatus(status) {
+    activeExperimentStatus.textContent = status ? `Simulation running · ${status}` : "";
+    updateActiveExperiment();
+  },
+  onSession: diagnostics.setSession,
+}, {
+  restart: playback.restart, stop: playback.stop, setLimit: delivery.setExperimentLimit,
+  supportsFixedRendition: playback.supportsFixedRendition,
+  observe: measurements.observe, engine: measurements.engine,
+});
 window.addEventListener("pagehide", () => playback.select(current?.playlistUrl ?? null));
 setupTimeline(video, element<HTMLInputElement>("seek-bar"), element("buffered-track"), element("played-track"), element("played-time"), element("total-time"));
 const compactHeader = element("compact-header");
@@ -67,7 +162,7 @@ setupPlaybackControls(
 setupPlaybackToolbar(element("player-shell"));
 setupFullscreen(
   element("player-shell"), element("video-surface"), video,
-  element<HTMLButtonElement>("fullscreen-toggle"), element("player-feedback"),
+  fullscreenButton, element("player-feedback"),
 );
 const selector = element<HTMLSelectElement>("video-selection");
 const heading = element<HTMLHeadingElement>("video-title");
@@ -80,6 +175,7 @@ const descriptionInput = element<HTMLTextAreaElement>("video-notes");
 const resetButton = element<HTMLButtonElement>("reset-video-details");
 const feedback = element<HTMLParagraphElement>("details-feedback");
 const catalogStatus = element<HTMLParagraphElement>("catalog-status");
+const experimentSourceHint = element("experiment-source-hint");
 const sessionDetails = new Map<string, DisplayDetails>();
 let catalog: VideoEntry[] = [];
 let current: VideoEntry | undefined;
@@ -94,7 +190,10 @@ try {
 function selectPlayback(): void {
   playback.select(current?.playlistUrl ?? null);
   restartButton.disabled = !current?.playlistUrl;
-  experiment.setAvailable(current?.id === "synthetic-experiment");
+  networkTestToggle.disabled = !current?.playlistUrl;
+  const experimentSelected = current?.id === "synthetic-experiment";
+  experimentSourceHint.hidden = experimentSelected;
+  experiment.setAvailable(experimentSelected);
 }
 
 function detailsFor(entry: VideoEntry): DisplayDetails {

@@ -26,7 +26,7 @@ const pages = new Map([
   ["/styles.css", { file: new URL("styles.css", frontendDirectory), contentType: "text/css; charset=utf-8" }],
   ["/video-catalog.json", { file: new URL("video-catalog.json", frontendDirectory), contentType: "application/json; charset=utf-8" }],
   ["/vendor/hls.min.js", { file: new URL("../../node_modules/hls.js/dist/hls.min.js", import.meta.url), contentType: "text/javascript; charset=utf-8" }],
-  ...["app", "video-details", "theme", "player-controls", "fullscreen", "playback", "playback-measurements", "delivery-controls", "network-experiment"].map((name) => [
+  ...["app", "video-details", "theme", "player-controls", "fullscreen", "playback", "playback-measurements", "delivery-controls", "network-experiment", "session-measurements", "network-test", "diagnostics", "history", "history-store", "history-export"].map((name) => [
     `/scripts/${name}.js`,
     { file: new URL(`${name}.js`, browserScriptsDirectory), contentType: "text/javascript; charset=utf-8" },
   ] as const),

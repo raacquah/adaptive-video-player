@@ -6,7 +6,7 @@ export function setupDeliveryControls(
   value: HTMLElement,
   status: HTMLElement,
 ) {
-  type Session = { experiment: boolean; path: string; applied: number; desired: number; updating?: Promise<void> };
+  type Session = { override: "simulation" | "uncapped" | undefined; path: string; applied: number; desired: number; updating?: Promise<void> };
   const browser = auto.ownerDocument.defaultView;
   let storage: Storage | null = null;
   let savedMode: string | null = null;
@@ -42,8 +42,8 @@ export function setupDeliveryControls(
   function render(message?: string): void {
     const manualMode = Boolean(current?.desired ?? planned);
     auto.ownerDocument.documentElement.dataset.deliveryMode = manualMode ? "manual" : "auto";
-    auto.disabled = manual.disabled = !available || Boolean(current?.experiment);
-    slider.disabled = Boolean(current?.experiment);
+    auto.disabled = manual.disabled = !available || Boolean(current?.override);
+    slider.disabled = Boolean(current?.override);
     auto.classList.toggle("selected", !manualMode);
     manual.classList.toggle("selected", manualMode);
     auto.setAttribute("aria-pressed", String(!manualMode));
@@ -53,7 +53,7 @@ export function setupDeliveryControls(
     const rate = `${Number(slider.value) / 1000} Mbps`;
     value.textContent = rate;
     slider.setAttribute("aria-valuetext", rate);
-    status.textContent = message ?? "";
+    status.textContent = message ?? (current?.override === "uncapped" ? "Uncapped network test" : "");
   }
 
   async function update(session: Session): Promise<void> {
@@ -67,7 +67,7 @@ export function setupDeliveryControls(
         if (current === session) {
           session.desired = session.applied;
           if (session.applied) slider.value = String(session.applied);
-          if (!session.experiment) remember(session.applied);
+          if (!session.override) remember(session.applied);
           render("Could not change delivery. Try again.");
         }
         return;
@@ -77,7 +77,7 @@ export function setupDeliveryControls(
   }
 
   function choose(kbps: number): void {
-    if (!available || current?.experiment) return;
+    if (!available || current?.override) return;
     if (!current) {
       planned = kbps;
       remember(kbps);
@@ -97,7 +97,7 @@ export function setupDeliveryControls(
 
   async function setExperimentLimit(kbps: number): Promise<boolean> {
     const session = current;
-    if (!session?.experiment) return false;
+    if (session?.override !== "simulation") return false;
     session.desired = kbps;
     slider.value = String(kbps);
     render("Applying delivery settings…");
@@ -106,14 +106,15 @@ export function setupDeliveryControls(
     return current === session && session.applied === kbps;
   }
 
-  function open(source: string, experimentLimit?: number): string {
+  function open(source: string, overrideLimit?: number): string {
     // getRandomValues is available on a development server accessed over LAN HTTP.
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const path = `/delivery/${id}`;
-    const kbps = experimentLimit ?? planned;
-    current = { path, applied: kbps, desired: kbps, experiment: experimentLimit !== undefined };
-    if (current.experiment) slider.value = String(kbps);
+    const kbps = overrideLimit ?? planned;
+    const override = overrideLimit === undefined ? undefined : overrideLimit === 0 ? "uncapped" : "simulation";
+    current = { path, applied: kbps, desired: kbps, override };
+    if (override === "simulation") slider.value = String(kbps);
     render();
     return `${path}/${kbps}${source}`;
   }
@@ -121,7 +122,7 @@ export function setupDeliveryControls(
   function close(): void {
     const previous = current;
     current = undefined;
-    if (previous?.experiment) slider.value = String(manualLimit);
+    if (previous?.override) slider.value = String(manualLimit);
     else if (previous) planned = previous.desired;
     render();
     if (!previous) return;

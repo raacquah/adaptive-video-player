@@ -34,7 +34,7 @@ test("measurements follow presented frames and use only the buffer containing th
   const measurements = setupPlaybackMeasurements(video, display);
   measurements.start(false);
   measurements.refresh();
-  assert.equal(display.resolution.textContent, "—");
+  assert.equal(display.resolution.textContent, "N/A");
   assert.equal(display.buffer.textContent, "5.0");
 
   frame(640, 360);
@@ -54,8 +54,8 @@ test("measurements follow presented frames and use only the buffer containing th
   assert.equal(cancelled, requested);
   measurements.start(false);
   obsolete(0, { width: 640, height: 360 } as VideoFrameCallbackMetadata);
-  assert.equal(display.resolution.textContent, "—");
-  assert.equal(display.buffer.textContent, "—");
+  assert.equal(display.resolution.textContent, "N/A");
+  assert.equal(display.buffer.textContent, "N/A");
   measurements.reset();
 });
 
@@ -73,7 +73,7 @@ test("latest segment rate expires, rejects invalid timing and stays unavailable 
   measurements.start(false);
   measurements.recordSegment(125_000, 0);
   measurements.recordSegment(NaN, 250);
-  assert.equal(display.rate.textContent, "—");
+  assert.equal(display.rate.textContent, "N/A");
   measurements.recordSegment(125_000, 1000);
   assert.equal(display.rate.textContent, "1.00");
   t.mock.timers.tick(9_999);
@@ -81,13 +81,13 @@ test("latest segment rate expires, rejects invalid timing and stays unavailable 
   t.mock.timers.tick(9_999);
   assert.equal(display.rate.textContent, "2.00");
   t.mock.timers.tick(1);
-  assert.equal(display.rate.textContent, "—");
+  assert.equal(display.rate.textContent, "N/A");
 
   measurements.start(true);
   measurements.refresh();
   measurements.recordSegment(125_000, 1000);
   assert.equal(display.resolution.textContent, "960 × 540");
-  assert.equal(display.rate.textContent, "—");
+  assert.equal(display.rate.textContent, "N/A");
   assert.equal(display.rate.getAttribute("aria-label"), "Download timing unavailable in native HLS");
   measurements.reset();
   assert.equal(display.rate.getAttribute("aria-label"), "Recent download speed");

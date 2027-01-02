@@ -4,7 +4,7 @@ Streaming Speed Test is a browser-based tool for checking connection speed and s
 
 ## Demo GIFs
 
-- Desktop: Add Loom GIF link here
+- Desktop: <div style="position: relative; padding-bottom: 50.52083333333333%; height: 0;"><iframe src="https://www.loom.com/embed/55529a19a7ab4b82a89956da05fddd2d" frameborder="0" webkitallowfullscreen mozallowfullscreen allowfullscreen style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></iframe></div>
 - Mobile: Add Loom GIF link here
 
 ## How it works

@@ -7,7 +7,7 @@ Streaming Speed Test is a browser-based tool for checking connection speed and s
 - Desktop
  <div>
     <a href="https://www.loom.com/share/55529a19a7ab4b82a89956da05fddd2d">
-      <p>Loom Message - 2 January 2027 - Watch Video</p>
+      <p>Desktop Browser Demo</p>
     </a>
     <a href="https://www.loom.com/share/55529a19a7ab4b82a89956da05fddd2d">
       <img style="max-width:300px;" src="https://www.loom.com/v1/videos/55529a19a7ab4b82a89956da05fddd2d/thumbnail.gif">
@@ -16,8 +16,14 @@ Streaming Speed Test is a browser-based tool for checking connection speed and s
 
 
 - Mobile
-<div style="position: relative; padding-bottom: 216.4785553047404%; height: 0;"><iframe src="https://www.loom.com/embed/abe118f949144a5b8acb9ffc33349cb5" frameborder="0" webkitallowfullscreen mozallowfullscreen allowfullscreen style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></iframe></div>
-
+<div>
+    <a href="https://www.loom.com/share/abe118f949144a5b8acb9ffc33349cb5">
+      <p>Mobile Browser Demo</p>
+    </a>
+    <a href="https://www.loom.com/share/abe118f949144a5b8acb9ffc33349cb5">
+      <img style="max-width:300px;" src="https://www.loom.com/v1/videos/abe118f949144a5b8acb9ffc33349cb5/thumbnail.gif">
+    </a>
+  </div>
 ## How it works
 
 - The manual connection speed check downloads up to 4 MB or runs for up to six seconds.

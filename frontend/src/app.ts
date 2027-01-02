@@ -33,11 +33,34 @@ const tabs = Array.from(tabList.querySelectorAll<HTMLButtonElement>('[role="tab"
   button,
   panel: element(button.getAttribute("aria-controls")!),
 }));
-let selectedTab = tabs[0]!;
+const selectedTabStorageKey = "abr-player:selected-tab";
+function getSelectedTab(): (typeof tabs)[number] {
+  try {
+    const savedId = window.sessionStorage.getItem(selectedTabStorageKey);
+    return tabs.find(({ button }) => button.id === savedId) ?? tabs[0]!;
+  } catch (error) {
+    console.error("Unable to restore the previously selected section:", error);
+    return tabs[0]!;
+  }
+}
+let selectedTab = getSelectedTab();
+for (const tab of tabs) {
+  const selected = tab === selectedTab;
+  tab.button.setAttribute("aria-selected", String(selected));
+  tab.button.tabIndex = selected ? 0 : -1;
+  tab.panel.hidden = !selected;
+}
 tabList.style.setProperty("--tab-count", String(tabs.length));
 tabList.style.setProperty("--tab-indicator-width", `${100 / tabs.length}%`);
 function updateTabIndicator(tab: typeof selectedTab): void {
   tabList.style.setProperty("--tab-indicator-left", `${tabs.indexOf(tab) * 100 / tabs.length}%`);
+}
+function rememberSelectedTab(tab: typeof selectedTab): void {
+  try {
+    window.sessionStorage.setItem(selectedTabStorageKey, tab.button.id);
+  } catch (error) {
+    console.error("Unable to remember the selected section for refresh:", error);
+  }
 }
 updateTabIndicator(selectedTab);
 const activeExperiment = element("active-experiment");
@@ -50,6 +73,8 @@ const networkTestToggleMobileLabel = element("network-test-toggle-label-mobile")
 const networkTestResult = element("network-test-result");
 const showPlaybackResults = element<HTMLButtonElement>("show-playback-results");
 const playbackTestProgress = element<HTMLElement>("network-test-progress");
+const connectionSpeedWidget = element<HTMLDetailsElement>("connection-speed-widget");
+const connectionSpeedLabel = element("connection-speed-label");
 const diagnostics = setupDiagnostics(element("panel-diagnostics"), (session, saved) => history.showSave(session, saved));
 const history = setupHistory(element("panel-history"), {
   open(record) {
@@ -59,6 +84,7 @@ const history = setupHistory(element("panel-history"), {
   removeFromDiagnostics: diagnostics.removeSaved,
   sourceName: (id) => catalog.find((entry) => entry.id === id)?.title ?? id,
 });
+if (selectedTab.panel.id === "panel-history") void history.refresh();
 
 function updateActiveExperiment(): void {
   activeExperiment.hidden = !activeExperimentStatus.textContent || selectedTab.button.id === "tab-lab";
@@ -72,6 +98,7 @@ function selectTab(tab: typeof selectedTab): void {
     selectedTab.button.tabIndex = -1;
     selectedTab.panel.hidden = true;
     selectedTab = tab;
+    rememberSelectedTab(tab);
     tab.button.setAttribute("aria-selected", "true");
     tab.button.tabIndex = 0;
     tab.panel.hidden = false;
@@ -129,6 +156,8 @@ const networkTest = setupNetworkTest(video, playback, measurements, (read) => {
   networkTestToggle.dataset.running = String(running);
   networkTestToggleLabel.textContent = running ? "Stop video playback test" : "Start video playback test";
   networkTestToggleMobileLabel.textContent = running ? "Stop test" : "Start test";
+  connectionSpeedLabel.textContent = running ? "Connection speed test. Video playback test running." : "Connection speed test";
+  if (running) connectionSpeedWidget.open = true;
   networkTestToggle.setAttribute("aria-label", running ? "Stop video playback test" : "Start video playback test");
   networkTestToggle.disabled = !running && !current?.playlistUrl;
   const interruptions = session.stallMs === null ? ""
@@ -200,10 +229,12 @@ setupFullscreen(
   fullscreenButton, element("player-feedback"),
 );
 const selector = element<HTMLSelectElement>("video-selection");
+element<HTMLButtonElement>("choose-experiment-video").addEventListener("click", () => selectTab(tabs[0]!));
 const heading = element<HTMLHeadingElement>("video-title");
 const description = element<HTMLParagraphElement>("video-description");
 const metadata = element<HTMLParagraphElement>("video-metadata");
 const catalogStatus = element<HTMLParagraphElement>("catalog-status");
+const poster = element<HTMLImageElement>("video-poster");
 const experimentSourceHint = element("experiment-source-hint");
 let catalog: VideoEntry[] = [];
 let current: VideoEntry | undefined;
@@ -223,7 +254,20 @@ function renderDetails(): void {
   description.textContent = current.description;
   description.hidden = !current.description;
   video.setAttribute("aria-label", current.title);
+  if (current.thumbnailUrl) {
+    poster.src = current.thumbnailUrl;
+    poster.hidden = false;
+  } else {
+    poster.removeAttribute("src");
+    poster.hidden = true;
+  }
 }
+
+poster.addEventListener("error", () => {
+  console.error("Unable to load the selected video's thumbnail:", poster.src);
+  poster.removeAttribute("src");
+  poster.hidden = true;
+});
 
 function renderMetadata(): void {
   const parts: string[] = [];

@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Stream Bench checks connection speed and shows how smoothly video plays." />
+    <meta name="description" content="Streaming Speed Test checks connection speed and shows how smoothly video plays." />
     <meta name="color-scheme" content="light dark" />
-    <title>Stream Bench</title>
+    <title>Streaming Speed Test</title>
     <link rel="icon" href="data:," />
     <script id="theme-bootstrap">
       (() => {
@@ -32,7 +32,7 @@
   </head>
   <body>
     <div class="compact-header" id="compact-header" aria-hidden="true">
-      <span>Stream Bench</span>
+      <span>Streaming Speed Test</span>
       <button class="theme-toggle" id="compact-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" disabled>
         <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
@@ -46,7 +46,7 @@
     <main class="page">
       <header class="page-header">
         <div>
-          <h1>Stream Bench<span class="title-dot"></span></h1>
+          <h1>Streaming Speed Test<span class="title-dot"></span></h1>
         </div>
         <div class="page-header-actions">
           <button class="quick-tour-trigger" id="quick-tour" type="button" aria-haspopup="dialog">Quick tour</button>
@@ -62,22 +62,9 @@
         </div>
       </header>
 
-      <section class="connection-check" aria-labelledby="download-title">
-        <h2 id="download-title">Connection speed test</h2>
-        <button class="network-test-toggle" id="download-test-button" type="button" aria-describedby="download-test-note">Check speed</button>
-        <div class="connection-reading">
-          <strong id="download-test-value">N/A</strong>
-          <span>Mbps</span>
-          <progress id="download-test-progress" aria-label="Connection speed test progress" hidden></progress>
-          <span id="download-test-status" role="status"></span>
-        </div>
-        <span class="connection-last-check">Last checked <time id="download-test-checked">Not yet</time></span>
-        <span class="sr-only" id="download-test-note">Downloads up to 4 MB and stops video in this app.</span>
-      </section>
-
       <dialog class="quick-tour" id="tour-dialog" aria-labelledby="tour-speed-title">
         <section data-tour-step>
-          <h2 id="tour-speed-title" tabindex="-1">Welcome to Stream Bench</h2>
+          <h2 id="tour-speed-title" tabindex="-1">Welcome to Streaming Speed Test</h2>
           <p>Check connection speed, then see how video performs.</p>
         </section>
         <section data-tour-step hidden>
@@ -103,7 +90,7 @@
         </div>
       </dialog>
 
-      <div class="application-tabs" id="application-tabs" role="tablist" aria-label="Stream Bench sections">
+      <div class="application-tabs" id="application-tabs" role="tablist" aria-label="Streaming Speed Test sections">
         <button type="button" role="tab" id="tab-player" aria-controls="panel-player" aria-selected="true">Player</button>
         <button type="button" role="tab" id="tab-diagnostics" aria-controls="panel-diagnostics" aria-selected="false" tabindex="-1">Diagnostics</button>
         <button type="button" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" tabindex="-1">History</button>
@@ -113,28 +100,6 @@
         <p id="active-experiment-status" role="status"></p>
         <button type="button" class="details-reset" id="stop-active-experiment">Stop experiment</button>
       </div>
-      <div class="network-test-actions" id="network-test-actions">
-        <button class="network-test-toggle" type="button" id="network-test-toggle" data-running="false" aria-label="Start video playback test" disabled>
-          <svg class="network-test-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <path class="network-test-icon-play" d="M5.5 3.5v13l10-6.5z"></path>
-            <g class="network-test-icon-pause">
-              <rect class="network-test-icon-pause-first" x="5.5" y="4.25" width="3.5" height="11.5" rx="1"></rect>
-              <rect class="network-test-icon-pause-second" x="11" y="4.25" width="3.5" height="11.5" rx="1"></rect>
-            </g>
-          </svg>
-          <span id="network-test-toggle-label">Start video playback test</span>
-          <span id="network-test-toggle-label-mobile" aria-hidden="true">Start test</span>
-        </button>
-        <span class="playback-test-progress" id="network-test-progress" role="progressbar" aria-label="Video playback test progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-          <svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">
-            <circle class="playback-test-progress-track" cx="18" cy="18" r="15.9"></circle>
-            <circle class="playback-test-progress-value" cx="18" cy="18" r="15.9"></circle>
-          </svg>
-        </span>
-        <p id="network-test-result" class="controls-status" role="status"></p>
-        <button class="network-test-toggle" type="button" id="show-playback-results" hidden>See playback results</button>
-      </div>
-
       <section class="player-layout" role="tabpanel" id="panel-player" aria-labelledby="tab-player" tabindex="0">
         <div class="video-panel">
           <p class="catalog-status" id="catalog-status" role="status"></p>
@@ -142,14 +107,7 @@
             <div class="video-frame" id="video-surface">
               <video id="video" aria-label="Video" aria-describedby="video-status" preload="none" playsinline muted></video>
               <div class="video-placeholder" id="video-placeholder" data-state="idle">
-                <svg class="placeholder-art" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                  <circle class="poster-sun" cx="680" cy="188" r="118" />
-                  <circle class="poster-orbit" cx="680" cy="188" r="150" />
-                  <path class="poster-ridge poster-ridge--back" d="M0 370 135 258l96 78 151-155 154 170 113-112 129 105 93-83 89 78v201H0Z" />
-                  <path class="poster-ridge poster-ridge--front" d="m0 410 142-88 121 72 135-93 138 107 130-115 131 103 104-50 59 32v162H0Z" />
-                  <path class="poster-horizon" d="M0 454q156-31 305 0t312 0q173-32 343 0v86H0Z" />
-                  <path class="poster-highlight" d="m382 273 35-92 43 48m155 106 34-48 38 31M139 322l31-22 26 17" />
-                </svg>
+                <img class="placeholder-art" id="video-poster" alt="" hidden />
                 <button class="play-symbol" id="play-video" type="button" aria-label="Play" disabled>&#9654;</button>
                 <p id="video-status" role="status">No video loaded</p>
               </div>
@@ -303,26 +261,118 @@
         <div id="history-comparison" class="history-comparison" hidden></div>
       </section>
       <section class="application-panel" role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" tabindex="0" hidden>
-        <p id="experiment-source-hint">Choose the experiment video in Player.</p>
-        <section id="network-experiment" class="measurements" aria-labelledby="experiment-title" hidden>
-          <div class="section-heading"><h2 id="experiment-title">Fast–slow–fast experiment</h2></div>
-          <label class="diagnostic-field experiment-rendition">Rendition
-            <select id="experiment-rendition" disabled>
-              <option value="adaptive">Adaptive</option>
-              <option value="360p">Fixed 360p</option>
-              <option value="720p">Fixed 720p</option>
-            </select>
-            <small id="experiment-rendition-note" hidden>Fixed renditions require hls.js.</small>
-          </label>
-          <div class="details-actions">
-            <button id="run-experiment" class="details-save" type="button">Run experiment</button>
-            <button id="stop-experiment" class="details-reset" type="button" disabled>Stop</button>
-            <a id="experiment-result" download="abr-experiment.json" hidden>Download run JSON</a>
+        <section class="simulator-overview" aria-labelledby="simulator-title">
+          <div class="simulator-overview-header">
+            <div>
+              <h2 id="simulator-title">Fast–slow–fast</h2>
+              <p>See how video responds as delivery speed changes.</p>
+            </div>
+            <span class="simulator-duration">2 min</span>
           </div>
-          <p id="experiment-status" class="controls-status" role="status">Keep this page visible for the two-minute run.</p>
+          <ol class="simulator-phases" aria-label="Simulation phases">
+            <li class="simulator-phase">
+              <strong>Fast</strong>
+              <span>0–15 s</span>
+              <b>5 Mbps</b>
+            </li>
+            <li class="simulator-phase">
+              <strong>Slow</strong>
+              <span>15–75 s</span>
+              <b>0.5 Mbps</b>
+            </li>
+            <li class="simulator-phase">
+              <strong>Fast</strong>
+              <span>75–120 s</span>
+              <b>5 Mbps</b>
+            </li>
+          </ol>
+        </section>
+        <div id="experiment-source-hint" class="simulator-source-hint">
+          <p>Choose <strong>Network experiment fixture</strong> in Player to set up a run.</p>
+          <button id="choose-experiment-video" class="simulator-source-button" type="button">Choose video in Player</button>
+        </div>
+        <section id="network-experiment" class="simulator-setup" aria-labelledby="experiment-title" hidden>
+          <div class="simulator-setup-heading">
+            <h2 id="experiment-title">Set up a run</h2>
+            <p>Choose playback quality, then start the test.</p>
+          </div>
+          <div class="simulator-setup-controls">
+            <label class="diagnostic-field experiment-rendition">Video quality
+              <select id="experiment-rendition" disabled>
+                <option value="adaptive">Adaptive</option>
+                <option value="360p">Fixed 360p</option>
+                <option value="720p">Fixed 720p</option>
+              </select>
+              <small id="experiment-rendition-note" hidden>Fixed renditions require hls.js.</small>
+            </label>
+            <div class="details-actions experiment-actions">
+              <button id="run-experiment" class="details-save" type="button">Run experiment</button>
+              <button id="stop-experiment" class="details-reset" type="button" disabled>Stop</button>
+              <a id="experiment-result" class="details-reset experiment-download" download="abr-experiment.json" hidden>Download run JSON</a>
+            </div>
+          </div>
+          <p id="experiment-status" class="controls-status" role="status">Keep this page visible for 2 minutes.</p>
         </section>
       </section>
-      <footer class="page-footer">Built by Richmond · <a href="https://github.com/raacquah">GitHub</a></footer>
+      <footer class="page-footer">
+        <span>© 2027 Richmond Acquah</span>
+        <nav class="page-footer-links" aria-label="Footer">
+          <a href="https://github.com/raacquah/streaming-speed-test">GitHub</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://www.linkedin.com/in/racquah">About</a>
+          <span aria-hidden="true">·</span>
+          <a href="/feedback" target="_blank" rel="noopener">Feedback</a>
+        </nav>
+      </footer>
     </main>
+    <details class="connection-speed-widget" id="connection-speed-widget">
+      <summary class="connection-speed-trigger" title="Connection speed test" aria-controls="connection-check-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4.6 18a9 9 0 1 1 14.8 0M5 18h14M12 12.5l4-4" />
+          <circle cx="12" cy="12.5" r="1.25" />
+        </svg>
+        <span class="sr-only" id="connection-speed-label">Connection speed test</span>
+      </summary>
+      <section class="connection-check" id="connection-check-panel" aria-labelledby="download-title">
+        <header class="connection-check-heading">
+          <h2 id="download-title">Connection speed</h2>
+        </header>
+        <div class="connection-check-main">
+          <button class="network-test-toggle" id="download-test-button" type="button" aria-describedby="download-test-note">Check speed</button>
+          <div class="connection-reading">
+            <strong id="download-test-value">N/A</strong>
+            <span>Mbps</span>
+            <progress id="download-test-progress" aria-label="Connection speed test progress" hidden></progress>
+            <span id="download-test-status" role="status"></span>
+          </div>
+        </div>
+        <span class="connection-last-check">Last checked <time id="download-test-checked">Not yet</time></span>
+        <p class="connection-check-note" id="download-test-note">Downloads up to 4 MB and stops video in this app.</p>
+        <section class="connection-playback-test" aria-labelledby="playback-test-heading">
+          <h3 id="playback-test-heading">Video playback test</h3>
+          <div class="network-test-actions" id="network-test-actions">
+            <button class="network-test-toggle" type="button" id="network-test-toggle" data-running="false" aria-label="Start video playback test" disabled>
+              <svg class="network-test-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <path class="network-test-icon-play" d="M5.5 3.5v13l10-6.5z"></path>
+                <g class="network-test-icon-pause">
+                  <rect class="network-test-icon-pause-first" x="5.5" y="4.25" width="3.5" height="11.5" rx="1"></rect>
+                  <rect class="network-test-icon-pause-second" x="11" y="4.25" width="3.5" height="11.5" rx="1"></rect>
+                </g>
+              </svg>
+              <span id="network-test-toggle-label">Start video playback test</span>
+              <span id="network-test-toggle-label-mobile" aria-hidden="true">Start test</span>
+            </button>
+            <span class="playback-test-progress" id="network-test-progress" role="progressbar" aria-label="Video playback test progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+              <svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+                <circle class="playback-test-progress-track" cx="18" cy="18" r="15.9"></circle>
+                <circle class="playback-test-progress-value" cx="18" cy="18" r="15.9"></circle>
+              </svg>
+            </span>
+            <p id="network-test-result" class="controls-status" role="status"></p>
+            <button class="network-test-toggle" type="button" id="show-playback-results" hidden>See playback results</button>
+          </div>
+        </section>
+      </section>
+    </details>
   </body>
 </html>

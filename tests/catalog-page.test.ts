@@ -39,10 +39,10 @@ test("player toolbar uses accessible icon controls and hides unnecessary helper 
 
   try {
     const get = (id: string) => window.document.getElementById(id);
-    assert.equal(window.document.title, "Stream Bench");
-    assert.equal(get("compact-header")?.querySelector("span")?.textContent, "Stream Bench");
-    assert.equal(window.document.querySelector("h1")?.textContent, "Stream Bench");
-    assert.equal(get("tour-speed-title")?.textContent, "Welcome to Stream Bench");
+    assert.equal(window.document.title, "Streaming Speed Test");
+    assert.equal(get("compact-header")?.querySelector("span")?.textContent, "Streaming Speed Test");
+    assert.equal(window.document.querySelector("h1")?.textContent, "Streaming Speed Test");
+    assert.equal(get("tour-speed-title")?.textContent, "Welcome to Streaming Speed Test");
     assert.equal(window.document.querySelectorAll(".tour-actions button").length, 3);
     assert.equal(get("sound-toggle")?.querySelector("svg") !== null, true);
     assert.equal(get("restart-video")?.querySelector("svg") !== null, true);
@@ -51,7 +51,11 @@ test("player toolbar uses accessible icon controls and hides unnecessary helper 
     assert.equal(get("playback-speed")?.getAttribute("type"), "range");
     assert.equal(get("measured-rate")?.parentElement?.nextElementSibling, null);
     assert.equal(get("quick-tour")?.closest(".connection-check"), null);
-    assert.equal(get("download-test-note")?.classList.contains("sr-only"), true);
+    assert.equal(get("connection-speed-widget")?.tagName, "DETAILS");
+    assert.equal(get("connection-speed-widget")?.hasAttribute("open"), false);
+    assert.equal(get("connection-speed-widget")?.querySelector("summary")?.getAttribute("aria-controls"), "connection-check-panel");
+    assert.equal(get("download-test-note")?.classList.contains("sr-only"), false);
+    assert.equal(get("download-test-note")?.textContent, "Downloads up to 4 MB and stops video in this app.");
     assert.equal(get("download-test-checked")?.textContent, "Not yet");
     assert.equal(get("tab-lab")?.textContent, "Simulator");
     assert.equal(window.document.querySelector(".section-heading span"), null);
@@ -75,6 +79,7 @@ test("the compact bounded connection check stays separate from playback throughp
   const calls: string[] = [];
   let downloadSignal: AbortSignal | null | undefined;
   let holdDownload = false;
+  window.sessionStorage.setItem("abr-player:selected-tab", "tab-lab");
   window.localStorage.setItem("abr-player:video-details:v1:alpha", JSON.stringify({ title: "Old nickname" }));
   Object.defineProperties(globalThis, {
     window: { value: window, configurable: true, writable: true },
@@ -92,7 +97,7 @@ test("the compact bounded connection check stays separate from playback throughp
       }
       return new Response(JSON.stringify([
         { id: "alpha", title: "First default", description: "First notes", playlistUrl: null },
-        { id: "beta", title: "Second default", description: "<img src=x>", playlistUrl: "/media/test/second/master.m3u8" },
+        { id: "beta", title: "Second default", description: "<img src=x>", thumbnailUrl: "/posters/beta.jpg", playlistUrl: "/media/test/second/master.m3u8" },
       ]), { headers: { "Content-Type": "application/json" } });
     }, configurable: true, writable: true },
   });
@@ -110,11 +115,18 @@ test("the compact bounded connection check stays separate from playback throughp
     const networkTestToggle = get("network-test-toggle") as unknown as HTMLButtonElement;
     const networkTestToggleLabel = get("network-test-toggle-label");
     const networkTestToggleMobileLabel = get("network-test-toggle-label-mobile");
+    assert.equal(playerTab.getAttribute("aria-selected"), "false");
+    assert.equal(labTab.getAttribute("aria-selected"), "true");
+    assert.equal(get("panel-player").hidden, true);
+    assert.equal(get("panel-lab").hidden, false);
     assert.ok(networkTestToggle.querySelector(".network-test-icon-play"));
     assert.ok(networkTestToggle.querySelector(".network-test-icon-pause"));
     assert.equal(networkTestToggle.getAttribute("aria-label"), "Start video playback test");
     assert.equal(networkTestToggleMobileLabel?.textContent, "Start test");
     assert.equal(networkTestToggle.parentElement?.id, "network-test-actions");
+    assert.equal(get("network-test-actions").closest("#connection-speed-widget")?.id, "connection-speed-widget");
+    assert.equal(get("panel-player").contains(get("network-test-actions")), false);
+    assert.equal(get("video-poster").hidden, true);
     assert.equal(get("network-test-progress").hidden, true);
     assert.equal(get("download-test-value").textContent, "N/A");
     assert.equal(get("stop-network-test"), null);
@@ -123,10 +135,13 @@ test("the compact bounded connection check stays separate from playback throughp
       tab.dispatchEvent(event);
       assert.equal(event.defaultPrevented, true);
     }
+    playerTab.click();
     assert.equal(playerTab.getAttribute("aria-selected"), "true");
+    assert.equal(window.sessionStorage.getItem("abr-player:selected-tab"), "tab-player");
     pressTabKey(playerTab, "ArrowRight");
     assert.equal(window.document.activeElement, diagnosticsTab);
     assert.equal(tabList.style.getPropertyValue("--tab-indicator-left"), "25%");
+    assert.equal(window.sessionStorage.getItem("abr-player:selected-tab"), "tab-diagnostics");
     assert.equal(get("panel-player").hidden, true);
     assert.equal(get("panel-diagnostics").hidden, false);
     assert.equal(playerTab.tabIndex, -1);
@@ -152,12 +167,19 @@ test("the compact bounded connection check stays separate from playback throughp
 
     assert.equal(get("video-details-form"), null);
     assert.equal(selector.selectedOptions[0]?.textContent, "First default");
+    labTab.click();
+    get("choose-experiment-video").click();
+    assert.equal(get("panel-player").hidden, false);
+    assert.equal(selector.value, "alpha");
+    assert.equal(get("video").getAttribute("src"), null);
 
     selector.value = "beta";
     selector.dispatchEvent(new window.Event("change") as unknown as Event);
     assert.equal(get("video-title").textContent, "Second default");
     assert.equal(get("video-description").textContent, "<img src=x>");
     assert.equal(get("video-description").querySelector("img"), null);
+    assert.equal(get("video-poster").getAttribute("src"), "/posters/beta.jpg");
+    assert.equal(get("video-poster").hidden, false);
     assert.equal(get("video-status").textContent, "Ready to play");
     assert.equal(get("video").getAttribute("src"), null);
     assert.deepEqual(calls, ["/video-catalog.json"]);
@@ -170,6 +192,7 @@ test("the compact bounded connection check stays separate from playback throughp
 
     selector.value = "beta";
     selector.dispatchEvent(new window.Event("change") as unknown as Event);
+    get("connection-speed-widget").setAttribute("open", "");
     get("download-test-button").click();
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(calls.filter((url) => url === "/download-test").length, 1);
@@ -196,6 +219,8 @@ test("the compact bounded connection check stays separate from playback throughp
     assert.equal(get("network-test-result").textContent, "Video playback test running");
     assert.equal(get("network-test-progress").hidden, false);
     assert.equal(get("network-test-progress").getAttribute("aria-valuenow"), "0");
+    assert.equal(get("connection-speed-widget").hasAttribute("open"), true);
+    assert.equal(get("connection-speed-label").textContent, "Connection speed test. Video playback test running.");
     assert.equal(calls.filter((url) => url === "/download-test").length, 2);
     diagnosticsTab.click();
     assert.equal(get("panel-diagnostics").hidden, false);

@@ -1,6 +1,6 @@
-# Stream Bench
+# Streaming Speed Test
 
-Stream Bench is a browser-based tool for checking connection speed and seeing how video plays over a changing connection.
+Streaming Speed Test is a browser-based tool for checking connection speed and seeing how video plays over a changing connection.
 
 ## Demo GIFs
 
@@ -13,6 +13,10 @@ Stream Bench is a browser-based tool for checking connection speed and seeing ho
 - During playback, the app reports video resolution, buffer ahead, and throughput from completed media segments. It does not run extra speed tests in the background.
 - Auto and Manual modes let you compare adaptive playback with a selected delivery limit. Diagnostics, History, and Simulator provide playback reports, saved results, and controlled tests.
 - Saved history stays in the current browser and device.
+
+## Feedback and privacy
+
+The optional Feedback page accepts a title of up to 120 characters and a description of up to 5,000 characters (24 KB maximum request). Submissions are stored on the server in `.local-data/feedback.jsonl`, are not exposed through a public read endpoint, and are removed after two years when the server's local storage remains available. Storage is limited to 1,000 submissions and 32 MB; hosts with ephemeral storage can lose submissions earlier. No name or email is requested, but hosting providers may retain operational request logs. Do not submit personal, confidential, or account details.
 
 ## Install and run
 

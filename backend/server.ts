@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createDelivery } from "./delivery.js";
+import { createFeedbackHandler, FeedbackStore } from "./feedback.js";
 import { serveMedia } from "./media.js";
 
 const portValue = process.env.PORT ?? "3000";
@@ -27,15 +28,32 @@ const frontendDirectory = new URL("../../frontend/", import.meta.url);
 const mediaRoot = fileURLToPath(new URL("../../media/test", import.meta.url));
 const delivery = createDelivery(mediaRoot);
 export const getDeliveryCounts = delivery.counts;
+const feedbackStorePath = process.env.AVP_FEEDBACK_FILE
+  ?? fileURLToPath(new URL("../../.local-data/feedback.jsonl", import.meta.url));
+const feedbackStore = new FeedbackStore(feedbackStorePath);
+const handleFeedback = createFeedbackHandler(feedbackStore);
+void feedbackStore.pruneExpired().catch((error: unknown) => {
+  console.error("Unable to prune expired feedback submissions:", error);
+});
+const feedbackCleanupTimer = setInterval(() => {
+  void feedbackStore.pruneExpired().catch((error: unknown) => {
+    console.error("Unable to prune expired feedback submissions:", error);
+  });
+}, 24 * 60 * 60 * 1000).unref();
 const browserScriptsDirectory = new URL("../frontend/", import.meta.url);
 
 // Only these public files are served. Repository files are never request paths.
 const pages = new Map([
   ["/", { file: new URL("index.html", frontendDirectory), contentType: "text/html; charset=utf-8" }],
+  ["/feedback", { file: new URL("feedback.html", frontendDirectory), contentType: "text/html; charset=utf-8" }],
   ["/styles.css", { file: new URL("styles.css", frontendDirectory), contentType: "text/css; charset=utf-8" }],
   ["/video-catalog.json", { file: new URL("video-catalog.json", frontendDirectory), contentType: "application/json; charset=utf-8" }],
+  ...["forest-rock", "windy-leaves", "metro-night", "suburb-train", "synthetic-experiment", "synthetic-motion", "synthetic-audio"].map((id) => [
+    `/posters/${id}.jpg`,
+    { file: new URL(`posters/${id}.jpg`, frontendDirectory), contentType: "image/jpeg" },
+  ] as const),
   ["/vendor/hls.min.js", { file: new URL("../../node_modules/hls.js/dist/hls.min.js", import.meta.url), contentType: "text/javascript; charset=utf-8" }],
-  ...["app", "video-details", "theme", "player-controls", "fullscreen", "playback", "playback-measurements", "delivery-controls", "network-experiment", "session-measurements", "network-test", "download-test", "tour", "diagnostics", "history", "history-store", "history-export"].map((name) => [
+  ...["app", "feedback", "video-details", "theme", "player-controls", "fullscreen", "playback", "playback-measurements", "delivery-controls", "network-experiment", "session-measurements", "network-test", "download-test", "tour", "diagnostics", "history", "history-store", "history-export"].map((name) => [
     `/scripts/${name}.js`,
     { file: new URL(`${name}.js`, browserScriptsDirectory), contentType: "text/javascript; charset=utf-8" },
   ] as const),
@@ -81,6 +99,20 @@ function serveDownloadTest(response: ServerResponse, headOnly: boolean): void {
 async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
   if (await delivery.handle(request, response)) return;
   const headOnly = request.method === "HEAD";
+
+  if (request.method === "POST") {
+    let pathname: string;
+    try {
+      pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+    } catch {
+      send(response, 400, "text/plain; charset=utf-8", "Bad request\n", false);
+      return;
+    }
+    if (pathname === "/feedback") {
+      await handleFeedback(request, response);
+      return;
+    }
+  }
 
   if (request.method !== "GET" && !headOnly) {
     response.setHeader("Allow", "GET, HEAD");
@@ -166,6 +198,7 @@ server.listen(port, host, () => {
 });
 
 function shutdown(): void {
+  clearInterval(feedbackCleanupTimer);
   delivery.close();
   server.close((error) => {
     if (error) {

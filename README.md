@@ -2,6 +2,11 @@
 
 Stream Bench is a browser-based tool for checking connection speed and seeing how video plays over a changing connection.
 
+## Demo GIFs
+
+- Desktop: Add Loom GIF link here
+- Mobile: Add Loom GIF link here
+
 ## How it works
 
 - The manual connection speed check downloads up to 4 MB or runs for up to six seconds.

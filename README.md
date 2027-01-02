@@ -24,6 +24,7 @@ Streaming Speed Test is a browser-based tool for checking connection speed and s
       <img style="max-width:300px;" src="https://www.loom.com/v1/videos/abe118f949144a5b8acb9ffc33349cb5/thumbnail.gif">
     </a>
   </div>
+  
 ## How it works
 
 - The manual connection speed check downloads up to 4 MB or runs for up to six seconds.

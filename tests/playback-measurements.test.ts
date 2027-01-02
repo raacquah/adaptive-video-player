@@ -71,6 +71,7 @@ test("latest segment rate expires, rejects invalid timing and stays unavailable 
   });
   const measurements = setupPlaybackMeasurements(video, display);
   measurements.start(false);
+  assert.equal(display.rate.getAttribute("aria-label"), "Media segment throughput");
   measurements.recordSegment(125_000, 0);
   measurements.recordSegment(NaN, 250);
   assert.equal(display.rate.textContent, "N/A");
@@ -88,7 +89,7 @@ test("latest segment rate expires, rejects invalid timing and stays unavailable 
   measurements.recordSegment(125_000, 1000);
   assert.equal(display.resolution.textContent, "960 × 540");
   assert.equal(display.rate.textContent, "N/A");
-  assert.equal(display.rate.getAttribute("aria-label"), "Download timing unavailable in native HLS");
+  assert.equal(display.rate.getAttribute("aria-label"), "Media segment throughput unavailable in native HLS");
   measurements.reset();
-  assert.equal(display.rate.getAttribute("aria-label"), "Recent download speed");
+  assert.equal(display.rate.getAttribute("aria-label"), "Media segment throughput");
 });

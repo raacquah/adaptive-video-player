@@ -8,7 +8,9 @@ export function setupNetworkTest(video: HTMLVideoElement, playback: {
   startNetworkTest: () => AbortSignal | undefined;
   stop: () => void;
 }, measurements: Pick<ReturnType<typeof setupPlaybackMeasurements>, "engine" | "observe">,
-onSession: (read: ReadSession) => void) {
+  onSession: (read: ReadSession) => void,
+  onProgress: (progress: number | null) => void = () => {},
+) {
   const document = video.ownerDocument;
   let stopRun: (() => void) | undefined;
 
@@ -26,12 +28,16 @@ onSession: (read: ReadSession) => void) {
     const Abort = document.defaultView?.AbortController ?? AbortController;
     const listeners = new Abort();
     const options = { signal: listeners.signal };
+    const startedAt = performance.now();
+    let progressTimer: ReturnType<typeof setInterval> | undefined;
     measurement.startSampling(measurements.observe, measurements.engine());
 
     function finish(status: Exclude<SessionStatus, "running">, outcome: string, reset = true): void {
       if (!stopRun) return;
       stopRun = undefined;
       clearTimeout(end);
+      clearInterval(progressTimer);
+      onProgress(null);
       listeners.abort();
       signal?.removeEventListener("abort", onAbort);
       measurement.finish(status, outcome);
@@ -45,6 +51,11 @@ onSession: (read: ReadSession) => void) {
     }
 
     stopRun = () => finish("stopped", "Stopped");
+    const updateProgress = (): void => {
+      onProgress(Math.min(100, (performance.now() - startedAt) / durationMs * 100));
+    };
+    onProgress(0);
+    progressTimer = setInterval(updateProgress, 100);
     signal.addEventListener("abort", onAbort, { once: true });
     video.addEventListener("playing", () => { playing = true; }, options);
     video.addEventListener("pause", () => {

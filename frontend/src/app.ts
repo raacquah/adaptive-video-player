@@ -1,5 +1,5 @@
-import { normalizeDetails, parseCatalog, readDetails, resetDetails, saveDetails } from "./video-details.js";
-import type { DetailsStorage, DisplayDetails, VideoEntry } from "./video-details.js";
+import { parseCatalog } from "./video-details.js";
+import type { VideoEntry } from "./video-details.js";
 import { setupTheme } from "./theme.js";
 import { setupTimeline, setupPlaybackControls, setupPlaybackToolbar } from "./player-controls.js";
 import { setupDeliveryControls } from "./delivery-controls.js";
@@ -10,6 +10,8 @@ import { setupHistory } from "./history.js";
 import { setupDiagnostics } from "./diagnostics.js";
 import { setupPlayback } from "./playback.js";
 import { setupFullscreen } from "./fullscreen.js";
+import { setupDownloadTest } from "./download-test.js";
+import { setupTour } from "./tour.js";
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -26,18 +28,28 @@ function createVideoOption(label: string, value: string): HTMLOptionElement {
 
 const video = element<HTMLVideoElement>("video");
 const fullscreenButton = element<HTMLButtonElement>("fullscreen-toggle");
-const tabs = Array.from(element("application-tabs").querySelectorAll<HTMLButtonElement>('[role="tab"]'), (button) => ({
+const tabList = element("application-tabs");
+const tabs = Array.from(tabList.querySelectorAll<HTMLButtonElement>('[role="tab"]'), (button) => ({
   button,
   panel: element(button.getAttribute("aria-controls")!),
 }));
 let selectedTab = tabs[0]!;
+tabList.style.setProperty("--tab-count", String(tabs.length));
+tabList.style.setProperty("--tab-indicator-width", `${100 / tabs.length}%`);
+function updateTabIndicator(tab: typeof selectedTab): void {
+  tabList.style.setProperty("--tab-indicator-left", `${tabs.indexOf(tab) * 100 / tabs.length}%`);
+}
+updateTabIndicator(selectedTab);
 const activeExperiment = element("active-experiment");
 const activeExperimentStatus = element("active-experiment-status");
 const stopActiveExperiment = element<HTMLButtonElement>("stop-active-experiment");
 const stopExperiment = element<HTMLButtonElement>("stop-experiment");
 const networkTestToggle = element<HTMLButtonElement>("network-test-toggle");
 const networkTestToggleLabel = element("network-test-toggle-label");
+const networkTestToggleMobileLabel = element("network-test-toggle-label-mobile");
 const networkTestResult = element("network-test-result");
+const showPlaybackResults = element<HTMLButtonElement>("show-playback-results");
+const playbackTestProgress = element<HTMLElement>("network-test-progress");
 const diagnostics = setupDiagnostics(element("panel-diagnostics"), (session, saved) => history.showSave(session, saved));
 const history = setupHistory(element("panel-history"), {
   open(record) {
@@ -55,17 +67,25 @@ function updateActiveExperiment(): void {
 
 function selectTab(tab: typeof selectedTab): void {
   if (tab === selectedTab || fullscreenButton.getAttribute("aria-pressed") === "true") return;
-  selectedTab.button.setAttribute("aria-selected", "false");
-  selectedTab.button.tabIndex = -1;
-  selectedTab.panel.hidden = true;
-  selectedTab = tab;
-  tab.button.setAttribute("aria-selected", "true");
-  tab.button.tabIndex = 0;
-  tab.panel.hidden = false;
-  tab.button.focus();
-  updateActiveExperiment();
-  diagnostics.update();
-  if (tab.panel.id === "panel-history") void history.refresh();
+  const activate = (): void => {
+    selectedTab.button.setAttribute("aria-selected", "false");
+    selectedTab.button.tabIndex = -1;
+    selectedTab.panel.hidden = true;
+    selectedTab = tab;
+    tab.button.setAttribute("aria-selected", "true");
+    tab.button.tabIndex = 0;
+    tab.panel.hidden = false;
+    updateTabIndicator(tab);
+    tab.button.focus();
+    updateActiveExperiment();
+    diagnostics.update();
+    if (tab.panel.id === "panel-history") void history.refresh();
+  };
+  const viewTransitions = document as Document & {
+    startViewTransition?: (callback: () => void) => void;
+  };
+  if (document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !viewTransitions.startViewTransition) activate();
+  else viewTransitions.startViewTransition(activate);
 }
 
 for (const [index, tab] of tabs.entries()) {
@@ -94,22 +114,37 @@ const measurements = setupPlaybackMeasurements(video, {
   buffer: element("measured-buffer"),
   rate: element("measured-rate"),
 });
+const downloadTest = setupDownloadTest(element("download-test-button"), element("download-test-value"),
+  element("download-test-progress"), element("download-test-status"), element<HTMLTimeElement>("download-test-checked"),
+  (): void => playback.stop());
 const playback = setupPlayback(video, playButton, element("video-placeholder"), element("video-status"),
   (window as Window & { Hls?: typeof import("hls.js").default }).Hls, delivery, measurements,
-  element("buffering-indicator"));
+  element("buffering-indicator"), downloadTest.stop);
+setupTour(element("quick-tour"), element("tour-dialog"));
 const restartButton = element<HTMLButtonElement>("restart-video");
 restartButton.addEventListener("click", () => playback.restart());
 const networkTest = setupNetworkTest(video, playback, measurements, (read) => {
   const session = read();
   const running = session.status === "running";
   networkTestToggle.dataset.running = String(running);
-  networkTestToggleLabel.textContent = running ? "Stop network test" : "Start network test";
+  networkTestToggleLabel.textContent = running ? "Stop video playback test" : "Start video playback test";
+  networkTestToggleMobileLabel.textContent = running ? "Stop test" : "Start test";
+  networkTestToggle.setAttribute("aria-label", running ? "Stop video playback test" : "Start video playback test");
   networkTestToggle.disabled = !running && !current?.playlistUrl;
+  const interruptions = session.stallMs === null ? ""
+    : session.stallMs > 0 ? ` Pauses added up to ${(session.stallMs / 1000).toFixed(1)} seconds.` : " No pauses detected.";
   networkTestResult.textContent = running
-    ? "Uncapped network test running"
-    : `Network test · ${session.outcome}.`;
+    ? "Video playback test running"
+    : `Video playback test · ${session.outcome}.${interruptions}`;
+  showPlaybackResults.hidden = running;
   diagnostics.setSession(read);
+}, (progress) => {
+  playbackTestProgress.hidden = progress === null;
+  if (progress === null) return;
+  playbackTestProgress.style.setProperty("--progress", String(progress));
+  playbackTestProgress.setAttribute("aria-valuenow", String(Math.round(progress)));
 });
+showPlaybackResults.addEventListener("click", () => selectTab(tabs.find(({ panel }) => panel.id === "panel-diagnostics")!));
 networkTestToggle.addEventListener("click", () => {
   if (networkTestToggle.dataset.running === "true") {
     networkTest.stop();
@@ -168,24 +203,10 @@ const selector = element<HTMLSelectElement>("video-selection");
 const heading = element<HTMLHeadingElement>("video-title");
 const description = element<HTMLParagraphElement>("video-description");
 const metadata = element<HTMLParagraphElement>("video-metadata");
-const form = element<HTMLFormElement>("video-details-form");
-const fields = element<HTMLFieldSetElement>("video-details-fields");
-const titleInput = element<HTMLInputElement>("video-name");
-const descriptionInput = element<HTMLTextAreaElement>("video-notes");
-const resetButton = element<HTMLButtonElement>("reset-video-details");
-const feedback = element<HTMLParagraphElement>("details-feedback");
 const catalogStatus = element<HTMLParagraphElement>("catalog-status");
 const experimentSourceHint = element("experiment-source-hint");
-const sessionDetails = new Map<string, DisplayDetails>();
 let catalog: VideoEntry[] = [];
 let current: VideoEntry | undefined;
-let storage: DetailsStorage | null = null;
-
-try {
-  storage = window.localStorage;
-} catch {
-  // Renaming still works for this visit if browser storage is unavailable.
-}
 
 function selectPlayback(): void {
   playback.select(current?.playlistUrl ?? null);
@@ -196,24 +217,12 @@ function selectPlayback(): void {
   experiment.setAvailable(experimentSelected);
 }
 
-function detailsFor(entry: VideoEntry): DisplayDetails {
-  return sessionDetails.get(entry.id) ?? readDetails(entry, storage);
-}
-
 function renderDetails(): void {
   if (!current) return;
-  const details = detailsFor(current);
-  heading.textContent = details.title;
-  description.textContent = details.description;
-  description.hidden = !details.description;
-  video.setAttribute("aria-label", details.title);
-  titleInput.value = details.title;
-  descriptionInput.value = details.description;
-
-  for (const option of selector.options) {
-    const entry = catalog.find((item) => item.id === option.value);
-    if (entry) option.textContent = detailsFor(entry).title;
-  }
+  heading.textContent = current.title;
+  description.textContent = current.description;
+  description.hidden = !current.description;
+  video.setAttribute("aria-label", current.title);
 }
 
 function renderMetadata(): void {
@@ -225,37 +234,14 @@ function renderMetadata(): void {
   if (video.videoWidth > 0 && video.videoHeight > 0) {
     parts.push(`${video.videoWidth} × ${video.videoHeight}`);
   }
-  metadata.textContent = parts.length ? parts.join(" · ") : "Duration and dimensions appear when video metadata is available";
+  metadata.textContent = parts.length ? parts.join(" · ") : "Duration and dimensions load with the video.";
 }
 
 selector.addEventListener("change", () => {
   current = catalog.find((entry) => entry.id === selector.value);
   selectPlayback();
-  feedback.textContent = "";
   renderDetails();
   renderMetadata();
-});
-
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!current) return;
-  const details = normalizeDetails(current, { title: titleInput.value, description: descriptionInput.value });
-  sessionDetails.set(current.id, details);
-  const persisted = saveDetails(current, details, storage);
-  renderDetails();
-  feedback.textContent = persisted
-    ? "Saved in this browser."
-    : "Updated for this visit. Browser storage is unavailable, so changes will not survive a reload.";
-});
-
-resetButton.addEventListener("click", () => {
-  if (!current) return;
-  sessionDetails.set(current.id, normalizeDetails(current, null));
-  const persisted = resetDetails(current, storage);
-  renderDetails();
-  feedback.textContent = persisted
-    ? "Default name and description restored."
-    : "Defaults restored for this visit. Browser storage could not be updated.";
 });
 
 video.addEventListener("loadedmetadata", renderMetadata);
@@ -274,12 +260,11 @@ async function loadCatalog(): Promise<void> {
       catalogStatus.textContent = "There are no videos in this collection yet.";
       return;
     }
-    for (const entry of catalog) selector.add(createVideoOption(detailsFor(entry).title, entry.id));
+    for (const entry of catalog) selector.add(createVideoOption(entry.title, entry.id));
     selector.value = current.id;
     selectPlayback();
     playButton.disabled = false;
     selector.disabled = false;
-    fields.disabled = false;
     catalogStatus.textContent = "";
     renderDetails();
     renderMetadata();

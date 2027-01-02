@@ -220,11 +220,11 @@ export function setupDiagnostics(panel: HTMLElement, onDisplay: (session?: Sessi
     const stall = series.events.some(({ kind, atMs, endMs }) =>
       kind === "stall" && atMs <= cursorMs && endMs! > cursorMs);
     inspection.textContent = [
-      transfer?.value != null ? `Latest segment: ${transfer.value.toFixed(2)} Mbps at ${seconds(transfer.atMs)}` : "Segment throughput unavailable",
+      transfer?.value != null ? `Last segment: ${transfer.value.toFixed(2)} Mbps at ${seconds(transfer.atMs)}` : "Segment throughput unavailable",
       frame?.value != null ? `Resolution: ${resolutionLabel(series.levels[frame.value]!)}` : "Resolution unavailable at this time",
       buffer?.value != null ? `Buffer ahead: ${buffer.value.toFixed(2)} s` : "Buffer unavailable at this time",
       ...(cap ? [cap.label] : []),
-      ...(stall ? ["Inside a sampled stall"] : []),
+      ...(stall ? ["Video waiting to continue"] : []),
     ].join(" · ");
     draw();
   }
@@ -243,14 +243,14 @@ export function setupDiagnostics(panel: HTMLElement, onDisplay: (session?: Sessi
     onDisplay(next, Boolean(viewingSaved));
     if (!next) {
       report.hidden = true;
-      caption.textContent = "Start a network test or simulation to measure a session.";
+      caption.textContent = "Run a video playback test or simulation to see results here.";
       return;
     }
     if (session?.id !== next.id) follow = true;
     session = next;
     series = diagnosticSeries(next);
     report.hidden = false;
-    const mode = next.mode !== "simulation" ? "Uncapped network test"
+    const mode = next.mode !== "simulation" ? "Video playback test"
       : next.rendition && next.rendition !== "adaptive" ? `Simulation (fixed ${next.rendition})` : "Simulation";
     caption.textContent = viewingSaved && viewingSaved.label ? `${viewingSaved.label} · ${mode} · ${next.outcome}` : `${mode} · ${next.outcome}`;
     const values = [
@@ -260,10 +260,10 @@ export function setupDiagnostics(panel: HTMLElement, onDisplay: (session?: Sessi
       next.renderedSwitches === null ? "Unavailable" : String(next.renderedSwitches),
     ];
     summary.forEach((node, index) => { node.textContent = values[index]!; });
-    notes[0]!.textContent = next.engine === "native" ? "Unavailable in native HLS"
-      : series.throughput.length ? "Mbps per completed segment" : "No completed segments";
+    notes[0]!.textContent = next.engine === "native" ? "Unavailable in this browser"
+      : series.throughput.length ? "Media segments" : "No segments yet";
     notes[1]!.textContent = series.resolution.length ? "Width × height in pixels" : "No presented frame readings";
-    notes[2]!.textContent = series.buffer.some(({ value }) => value !== null) ? "Contiguous seconds" : "No buffer readings";
+    notes[2]!.textContent = series.buffer.some(({ value }) => value !== null) ? "Seconds loaded ahead" : "No readings yet";
     element("cap-legend").hidden = next.mode !== "simulation";
 
     spanMs = Math.max(4000, Math.ceil(next.elapsedMs / 4000) * 4000);
@@ -300,7 +300,7 @@ export function setupDiagnostics(panel: HTMLElement, onDisplay: (session?: Sessi
     timer = undefined;
     if (panel.hidden || document.hidden) return;
     refresh();
-    if (live && select.value === "current") timer = browser.setInterval(refresh, 1_000);
+    if (live && select.value === "current") timer = browser.setInterval(refresh, 100);
   }
 
   function updatePicker(): void {

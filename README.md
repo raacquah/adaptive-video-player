@@ -1,8 +1,10 @@
+# Stream Bench
+
 <img width="1455" height="796" alt="image" src="https://github.com/user-attachments/assets/cd6c4870-56b8-478f-a4ca-496f79c6ec07" />
 
-A browser video player for testing how connection speed affects video quality and buffering.
+Stream Bench checks connection speed and shows how video plays under changing network conditions.
 
-Play a generated two-rendition HLS stream and inspect its seek timeline and buffered ranges. The player also supports editable display details, light and dark themes, mute, playback speed and fullscreen. Auto and Manual control server delivery speed. The player shows frame dimensions, buffered seconds ahead and the latest measured segment download rate.
+Play a sample video and inspect its seek timeline and buffered ranges. The player supports light and dark themes, mute, playback speed and fullscreen. Auto and Manual control server delivery speed. The player shows frame dimensions, buffered seconds ahead and media-segment throughput.
 
 ## Project layout
 
@@ -13,7 +15,7 @@ frontend/
   video-catalog.json      Owner-managed video names and source references
   src/
     app.ts                Connects the page, catalog and controls
-    video-details.ts      Catalog validation and personal display details
+    video-details.ts      Catalog validation
     playback.ts           HLS selection, startup and cleanup
     playback-measurements.ts  Frame dimensions, buffering and segment rate
     network-experiment.ts     Timed caps and local playback trace
@@ -38,17 +40,17 @@ Edit files in `frontend/` and `backend/`. Files under `dist/` are rebuilt from t
 
 ## Run locally
 
-Requires Node.js 22 and npm. The demo fixture also needs FFmpeg with the libx264 encoder. Run these commands from the project directory.
+Requires Node.js 22 and npm. Generating the Simulation Lab fixture requires FFmpeg with the libx264 encoder. Run these commands from the project directory.
 
 ```sh
 npm ci
-bash scripts/generate-test-media.sh
+bash scripts/generate-test-media.sh --experiment
 npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000). Nodemon rebuilds the TypeScript and restarts the server when you save changes in `frontend/` or `backend/`. Refresh the browser to see the changes. Stop the server with Ctrl+C.
 
-The generator creates an ignored fixture under `media/test/synthetic-motion/`. Move the directory aside before regenerating. The catalog and app are usable without FFmpeg, and the fixture entry reports a playback error if its files are missing.
+The four sample videos come with prepared playback files. The command above generates the ignored Simulation Lab fixture under `media/test/synthetic-experiment/`. Generate the optional local test fixtures with `bash scripts/generate-test-media.sh` and `bash scripts/generate-test-media.sh --audio`. Move an existing fixture directory aside before regenerating it.
 
 To check types and run the compiled application:
 
@@ -67,21 +69,19 @@ The server listens on `0.0.0.0` by default. Set `HOST=127.0.0.1` to restrict it 
 
 ## Video collection
 
-The player is independent of the original test recording. Owners manage entries in `frontend/video-catalog.json`, each with a stable `id`, default `title`, `description` and `playlistUrl`. A null playlist URL means the video has not been connected yet.
-
-Visitors can select an entry, edit its display name and description, and restore the owner's defaults. Changes are saved per video in that browser only. They do not modify media files or other visitors' labels. Use a new ID when replacing a video with different content.
+Visitors can choose Forest Rock, Windy Leaves, Metro Night, or Suburb Train. The owner sets their read-only names and descriptions in `frontend/video-catalog.json`. Use a new `id` when replacing a video with different content so saved playback results still refer to the right clip.
 
 Duration and dimensions come from the video when metadata is available. They are not editable labels. Connect prepared HLS media using a same-origin playlist under `/media/test/`. The server publishes playlists, MP4 init files and fMP4 segments from that media directory. Keep private files outside it. Uploads and server-side conversion are outside the current scope.
 
-## Prepare an owner video
+## Prepare a silent sample video
 
-The optional **Owner video** entry uses a locally generated package. Run the preparation script with a 16:9 HLG/BT.2020 source and an FFmpeg build with libx264 and perceptual tone mapping in the scale filter. The workflow was verified with FFmpeg 9.1.
+Use an SDR BT.709 16:9 source of at least 720p and FFmpeg with libx264. Keep originals and intermediate files in a private directory. The script writes 360p, 540p, and 720p variants with aligned two-second segments. Use 25 or 30 as the output frame rate.
 
 ```sh
-bash scripts/prepare-owner-media.sh /path/to/source.mov
+bash scripts/prepare-sample-media.sh /path/to/source.mp4 /path/to/private/output 30
 ```
 
-The script converts the HLG base layer to SDR BT.709 and produces silent 360p, 540p and 720p renditions with aligned two-second fMP4 segments. It calculates the master playlist's bitrates from the packaged segments. It reads the original and writes to the ignored directory `media/test/owner-video/`. Move that directory aside before regenerating. FFmpeg decoded all three renditions over HTTP and decoded frames after seeking. Refresh the browser and select **Owner video** to test the package on your device.
+The Render build packages the four approved encodes and generates the Simulation Lab fixture during the build. It checks the catalog, playlists, and referenced files before copying them into the runtime image.
 
 ## Player controls
 
@@ -114,7 +114,7 @@ Generate the optional 12-second H.264/AAC fixture with `bash scripts/generate-te
 
 ## Live measurements
 
-Resolution comes from frames submitted for display, with the video element’s intrinsic dimensions as a fallback. Buffered video counts only the continuous range ahead of the current position. Download speed uses the latest completed hls.js video segment and includes request time. It clears after 10 seconds without a sample. Native HLS still reports resolution and buffering, with download timing marked unavailable. See [frame callbacks](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback) and [buffered ranges](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/buffered).
+Resolution comes from frames submitted for display, with the video element’s intrinsic dimensions as a fallback. Buffered video counts only the continuous range ahead of the current position. Media-segment throughput uses the latest completed hls.js video segment and includes request time. It clears after 10 seconds without a sample. Native HLS still reports resolution and buffering, with segment timing marked unavailable. See [frame callbacks](https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback) and [buffered ranges](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/buffered).
 
 [Milestones, test coverage and proposed benchmarks](TESTING.md)
 

@@ -43,14 +43,14 @@ export function setupPlaybackMeasurements(video: HTMLVideoElement, display: {
     setResolution(0, 0);
     display.buffer.textContent = "N/A";
     display.rate.textContent = "N/A";
-    display.rate.setAttribute("aria-label", "Recent download speed");
+    display.rate.setAttribute("aria-label", "Media segment throughput");
   }
 
   function start(native: boolean): void {
     reset();
     const session: Session = { native };
     current = session;
-    if (native) display.rate.setAttribute("aria-label", "Download timing unavailable in native HLS");
+    if (native) display.rate.setAttribute("aria-label", "Media segment throughput unavailable in native HLS");
     if (!frameCallbacks) return;
     function onFrame(_now: number, { width, height, mediaTime }: VideoFrameCallbackMetadata): void {
       if (current !== session) return;

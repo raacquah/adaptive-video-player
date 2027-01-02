@@ -1,21 +1,39 @@
 [
   {
-    "id": "video-1",
-    "title": "Owner video",
-    "description": "",
-    "playlistUrl": "/media/test/owner-video/master.m3u8"
+    "id": "forest-rock",
+    "title": "Forest Rock",
+    "description": "A moss-covered rock rests among lush ferns and woodland greenery as the surrounding grass gently sways in the breeze.",
+    "playlistUrl": "/media/test/forest-rock/master.m3u8"
   },
   {
-    "id": "synthetic-motion",
-    "title": "Synthetic HLS test pattern",
-    "description": "A silent, generated test pattern with 360p and 720p renditions",
-    "playlistUrl": "/media/test/synthetic-motion/master.m3u8"
+    "id": "windy-leaves",
+    "title": "Windy Leaves",
+    "description": "A close-up of delicate tree leaves that sway gently in the wind against a softly blurred backdrop of green grass.",
+    "playlistUrl": "/media/test/windy-leaves/master.m3u8"
+  },
+  {
+    "id": "metro-night",
+    "title": "Metro Night",
+    "description": "A sweeping aerial view of an illuminated city at night, where fireworks brighten the skyline and traffic flows steadily along the waterfront.",
+    "playlistUrl": "/media/test/metro-night/master.m3u8"
+  },
+  {
+    "id": "suburb-train",
+    "title": "Suburb Train",
+    "description": "An elevated view of a freight train as it travels through a quiet suburban landscape alongside a river and lush, forested hills.",
+    "playlistUrl": "/media/test/suburb-train/master.m3u8"
   },
   {
     "id": "synthetic-experiment",
     "title": "Network experiment fixture",
     "description": "A 150-second silent test pattern for repeatable bandwidth changes",
     "playlistUrl": "/media/test/synthetic-experiment/master.m3u8"
+  },
+  {
+    "id": "synthetic-motion",
+    "title": "Synthetic HLS test pattern",
+    "description": "A silent, generated test pattern with 360p and 720p renditions",
+    "playlistUrl": "/media/test/synthetic-motion/master.m3u8"
   },
   {
     "id": "synthetic-audio",

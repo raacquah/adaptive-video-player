@@ -22,15 +22,17 @@ test("uncapped recording keeps native metrics unavailable and cleans up on stops
   let lifetime = new AbortController();
   let stops = 0;
   let engine: "native" | "hls.js" = "native";
+  const progress: (number | null)[] = [];
   const run = setupNetworkTest(video, {
     startNetworkTest() { lifetime = new AbortController(); return lifetime.signal; },
     stop() { stops++; lifetime.abort(); },
   }, {
     engine: () => engine,
     observe(listener) { observer = listener; },
-  }, (read) => { reader = read; });
+  }, (read) => { reader = read; }, (value) => { progress.push(value); });
 
   run.start("motion");
+  assert.equal(progress[0], 0);
   const initial = reader?.();
   assert.equal(initial?.status, "running");
   assert.equal(initial?.sourceId, "motion");
@@ -46,6 +48,7 @@ test("uncapped recording keeps native metrics unavailable and cleans up on stops
   run.stop();
   const stopped = reader?.();
   assert.equal(stopped?.status, "stopped");
+  assert.equal(progress.at(-1), null);
   assert.equal(observer, undefined);
   t.mock.timers.tick(120_000);
   assert.equal(reader?.(), stopped);
@@ -58,6 +61,7 @@ test("uncapped recording keeps native metrics unavailable and cleans up on stops
   lifetime.abort("playback-error");
   const failed = reader?.();
   assert.equal(failed?.status, "failed");
+  assert.equal(progress.at(-1), null);
   assert.equal(failed?.segmentTiming, "Observed");
   assert.deepEqual(failed?.segments.map(({ bytes, elapsedMs }) => ({ bytes, elapsedMs })), [
     { bytes: 250_000, elapsedMs: 1_000 },

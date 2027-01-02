@@ -34,4 +34,4 @@ const revised = master.replace(/(^#EXT-X-STREAM-INF:.*)\n([\w-]+\/index\.m3u8)$/
     .replace(/(,AVERAGE-BANDWIDTH=)\d+/, `$1${Math.ceil(totalBits / totalSeconds)}`);
   return `${measured}\n${reference}`;
 });
-writeFileSync(masterPath, revised);
+writeFileSync(masterPath, `${revised.trimEnd()}\n`);

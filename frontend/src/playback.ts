@@ -25,6 +25,7 @@ export function setupPlayback(
   delivery?: { select: (hasSource: boolean) => void; open: (source: string, overrideLimit?: number) => string; close: () => void },
   measurements?: ReturnType<typeof setupPlaybackMeasurements>,
   bufferingIndicator?: HTMLElement,
+  beforePlay?: () => void,
 ) {
   let source: string | null = null;
   let session: Session | undefined;
@@ -86,6 +87,7 @@ export function setupPlayback(
       return;
     }
 
+    beforePlay?.();
     const active: Session = session ?? {
       pending: false,
       buffering: false,

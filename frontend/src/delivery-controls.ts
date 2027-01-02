@@ -53,7 +53,7 @@ export function setupDeliveryControls(
     const rate = `${Number(slider.value) / 1000} Mbps`;
     value.textContent = rate;
     slider.setAttribute("aria-valuetext", rate);
-    status.textContent = message ?? (current?.override === "uncapped" ? "Uncapped network test" : "");
+    status.textContent = message ?? (current?.override === "uncapped" ? "Video playback test uses no speed limit" : "");
   }
 
   async function update(session: Session): Promise<void> {

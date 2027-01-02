@@ -3,7 +3,7 @@ import type { SavedSession } from "./history-store.js";
 import { historyCsv } from "./history-export.js";
 import type { SessionRecord } from "./session-measurements.js";
 
-const modeLabel = (mode: SessionRecord["mode"]) => mode === "simulation" ? "Simulation" : "Uncapped";
+const modeLabel = (mode: SessionRecord["mode"]) => mode === "simulation" ? "Simulation" : "Video playback test";
 const metric = (value: number | null, format: (value: number) => string) =>
   value === null ? "Unavailable" : format(value);
 const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
@@ -112,7 +112,7 @@ export function setupHistory(panel: HTMLElement, actions: {
       ["Duration", (session) => seconds(session.elapsedMs)],
       ["Startup", (session) => metric(session.startupMs, (value) => `${Math.round(value)} ms`)],
       ["Sampled stall time", (session) => metric(session.stallMs, seconds)],
-      ["Rebuffer ratio", (session) => metric(session.rebufferRatio, (value) => `${(value * 100).toFixed(1)}%`)],
+      ["Share of time spent waiting", (session) => metric(session.rebufferRatio, (value) => `${(value * 100).toFixed(1)}%`)],
       ["Last observed resolution", (session) => session.resolutions.at(-1)?.resolution.replace("x", " × ") ?? "Unavailable"],
       ["Resolution switches", (session) => metric(session.renderedSwitches, String)],
       ["Mean observed media rate", (session) => metric(session.deliveredMbps, (value) => `${value.toFixed(2)} Mbps`)],

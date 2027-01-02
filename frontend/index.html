@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Explore how connection speed affects video quality and buffering." />
+    <meta name="description" content="Stream Bench checks connection speed and shows how smoothly video plays." />
     <meta name="color-scheme" content="light dark" />
-    <title>Adaptive video player</title>
+    <title>Stream Bench</title>
     <link rel="icon" href="data:," />
     <script id="theme-bootstrap">
       (() => {
@@ -32,7 +32,7 @@
   </head>
   <body>
     <div class="compact-header" id="compact-header" aria-hidden="true">
-      <span>Adaptive Video Player</span>
+      <span>Stream Bench</span>
       <button class="theme-toggle" id="compact-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" disabled>
         <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
@@ -46,31 +46,75 @@
     <main class="page">
       <header class="page-header">
         <div>
-        <h1>Adaptive Video Player<span class="title-dot"></span></h1>
+          <h1>Stream Bench<span class="title-dot"></span></h1>
         </div>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
-          <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
-          </svg>
-          <svg class="theme-toggle-icon theme-toggle-icon--sun" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-          </svg>
-        </button>
+        <div class="page-header-actions">
+          <button class="quick-tour-trigger" id="quick-tour" type="button" aria-haspopup="dialog">Quick tour</button>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+            <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
+            </svg>
+            <svg class="theme-toggle-icon theme-toggle-icon--sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+            </svg>
+          </button>
+        </div>
       </header>
 
-      <div class="application-tabs" id="application-tabs" role="tablist" aria-label="Application">
+      <section class="connection-check" aria-labelledby="download-title">
+        <h2 id="download-title">Connection speed test</h2>
+        <button class="network-test-toggle" id="download-test-button" type="button" aria-describedby="download-test-note">Check speed</button>
+        <div class="connection-reading">
+          <strong id="download-test-value">N/A</strong>
+          <span>Mbps</span>
+          <progress id="download-test-progress" aria-label="Connection speed test progress" hidden></progress>
+          <span id="download-test-status" role="status"></span>
+        </div>
+        <span class="connection-last-check">Last checked <time id="download-test-checked">Not yet</time></span>
+        <span class="sr-only" id="download-test-note">Downloads up to 4 MB and stops video in this app.</span>
+      </section>
+
+      <dialog class="quick-tour" id="tour-dialog" aria-labelledby="tour-speed-title">
+        <section data-tour-step>
+          <h2 id="tour-speed-title" tabindex="-1">Welcome to Stream Bench</h2>
+          <p>Check connection speed, then see how video performs.</p>
+        </section>
+        <section data-tour-step hidden>
+          <h2 id="tour-player-title" tabindex="-1">Choose a video</h2>
+          <p>In Player, choose a sample and press Play. Auto adapts quality; Manual lets you set a connection limit.</p>
+        </section>
+        <section data-tour-step hidden>
+          <h2 id="tour-test-title" tabindex="-1">Test playback</h2>
+          <p>It ends at the video’s end or after two minutes. Stop anytime; pausing, seeking, or changing speed also ends it.</p>
+        </section>
+        <section data-tour-step hidden>
+          <h2 id="tour-results-title" tabindex="-1">Read your results</h2>
+          <p>Diagnostics shows startup, pauses, download speed, picture quality, and buffer over time. Some browsers do not expose every measurement.</p>
+        </section>
+        <section data-tour-step hidden>
+          <h2 id="tour-history-title" tabindex="-1">Compare or simulate</h2>
+          <p>Save results to this device’s History to compare later. Simulator uses a sample video to try controlled connection limits.</p>
+        </section>
+        <div class="tour-actions">
+          <form method="dialog"><button class="network-test-toggle" type="submit">Close</button></form>
+          <button class="network-test-toggle" type="button" data-tour-back>Back</button>
+          <button class="network-test-toggle" type="button" data-tour-next>Next</button>
+        </div>
+      </dialog>
+
+      <div class="application-tabs" id="application-tabs" role="tablist" aria-label="Stream Bench sections">
         <button type="button" role="tab" id="tab-player" aria-controls="panel-player" aria-selected="true">Player</button>
         <button type="button" role="tab" id="tab-diagnostics" aria-controls="panel-diagnostics" aria-selected="false" tabindex="-1">Diagnostics</button>
         <button type="button" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" tabindex="-1">History</button>
-        <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab" aria-selected="false" tabindex="-1">Simulation Lab</button>
+        <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab" aria-selected="false" tabindex="-1">Simulator</button>
       </div>
       <div class="active-experiment" id="active-experiment" hidden>
         <p id="active-experiment-status" role="status"></p>
         <button type="button" class="details-reset" id="stop-active-experiment">Stop experiment</button>
       </div>
       <div class="network-test-actions" id="network-test-actions">
-        <button class="network-test-toggle" type="button" id="network-test-toggle" data-running="false" disabled>
+        <button class="network-test-toggle" type="button" id="network-test-toggle" data-running="false" aria-label="Start video playback test" disabled>
           <svg class="network-test-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <path class="network-test-icon-play" d="M5.5 3.5v13l10-6.5z"></path>
             <g class="network-test-icon-pause">
@@ -78,19 +122,21 @@
               <rect class="network-test-icon-pause-second" x="11" y="4.25" width="3.5" height="11.5" rx="1"></rect>
             </g>
           </svg>
-          <span id="network-test-toggle-label">Start network test</span>
+          <span id="network-test-toggle-label">Start video playback test</span>
+          <span id="network-test-toggle-label-mobile" aria-hidden="true">Start test</span>
         </button>
+        <span class="playback-test-progress" id="network-test-progress" role="progressbar" aria-label="Video playback test progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+            <circle class="playback-test-progress-track" cx="18" cy="18" r="15.9"></circle>
+            <circle class="playback-test-progress-value" cx="18" cy="18" r="15.9"></circle>
+          </svg>
+        </span>
         <p id="network-test-result" class="controls-status" role="status"></p>
+        <button class="network-test-toggle" type="button" id="show-playback-results" hidden>See playback results</button>
       </div>
 
       <section class="player-layout" role="tabpanel" id="panel-player" aria-labelledby="tab-player" tabindex="0">
         <div class="video-panel">
-          <div class="video-library">
-            <label for="video-selection">Video</label>
-            <select id="video-selection" disabled>
-              <option>Loading videos…</option>
-            </select>
-          </div>
           <p class="catalog-status" id="catalog-status" role="status"></p>
           <div class="player-shell" id="player-shell">
             <div class="video-frame" id="video-surface">
@@ -139,35 +185,23 @@
             </div>
             <p id="player-feedback" class="player-feedback" role="status"></p>
           </div>
+          <div class="video-library">
+            <label for="video-selection">Video</label>
+            <select id="video-selection" disabled>
+              <option>Loading videos…</option>
+            </select>
+          </div>
           <div class="video-caption">
             <h2 id="video-title">Untitled video</h2>
-            <p id="video-metadata">Duration and dimensions appear when video metadata is available</p>
+            <p id="video-metadata">Duration and dimensions load with the video.</p>
           </div>
           <p class="video-description" id="video-description" hidden></p>
-          <details class="details-editor">
-            <summary>Edit name and description</summary>
-            <form id="video-details-form">
-              <fieldset id="video-details-fields" disabled>
-                <legend class="sr-only">Video display details</legend>
-                <label for="video-name">Display name</label>
-                <input id="video-name" name="title" type="text" maxlength="120" placeholder="Untitled video" autocomplete="off" />
-                <label for="video-notes">Description</label>
-                <textarea id="video-notes" name="description" rows="3" maxlength="500" placeholder="Add a description or notes"></textarea>
-                <p class="details-help">Changes stay in this browser. The original video and other visitors’ labels are unchanged.</p>
-                <div class="details-actions">
-                  <button class="details-save" type="submit">Save details</button>
-                  <button class="details-reset" id="reset-video-details" type="button">Restore defaults</button>
-                </div>
-              </fieldset>
-              <p class="details-feedback" id="details-feedback" role="status"></p>
-            </form>
-          </details>
-          <noscript><p>Enable JavaScript to select videos and edit their display details</p></noscript>
+          <noscript><p>Enable JavaScript to select and play videos.</p></noscript>
         </div>
 
         <aside class="controls" aria-labelledby="controls-title">
           <!-- <p class="eyebrow">Connection</p > -->
-          <h2 id="controls-title">Network conditions</h2>
+          <h2 id="controls-title">Connection</h2>
           <div class="mode-selector" role="group" aria-label="Delivery mode" aria-describedby="controls-status">
             <button id="delivery-auto" class="mode-button" type="button" aria-pressed="false" disabled>Auto</button>
             <button id="delivery-manual" class="mode-button" type="button" aria-pressed="false" disabled>Manual</button>
@@ -183,16 +217,16 @@
           <section class="measurements playback-measurements" aria-label="Playback measurements">
             <dl class="metrics">
               <div class="metric">
-                <dt>Video resolution</dt>
+                <dt aria-label="Video resolution"><span class="metric-label-full">Video resolution</span><span class="metric-label-mobile" aria-hidden="true">Resolution</span></dt>
                 <dd id="measured-resolution">N/A</dd>
               </div>
               <div class="metric">
-                <dt>Buffered video</dt>
-                <dd><span id="measured-buffer">N/A</span><span class="metric-unit">seconds</span></dd>
+                <dt aria-label="Buffered video"><span class="metric-label-full">Buffered video</span><span class="metric-label-mobile" aria-hidden="true">Buffer</span></dt>
+                <dd><span id="measured-buffer">N/A</span> <span class="metric-unit">seconds</span></dd>
               </div>
               <div class="metric">
-                <dt>Recent download speed</dt>
-                <dd><span id="measured-rate">N/A</span><span class="metric-unit">Mbps</span></dd>
+                <dt aria-label="Media segment throughput"><span class="metric-label-full">Media segment throughput</span><span class="metric-label-mobile" aria-hidden="true">Media throughput</span></dt>
+                <dd><span id="measured-rate">N/A</span> <span class="metric-unit">Mbps</span></dd>
               </div>
             </dl>
           </section>
@@ -200,7 +234,7 @@
       </section>
 
       <section class="application-panel" role="tabpanel" id="panel-diagnostics" aria-labelledby="tab-diagnostics" tabindex="0" hidden>
-        <p id="diagnostic-session">Start a network test or simulation to measure a session.</p>
+        <p id="diagnostic-session">Run a playback test to see results.</p>
         <div id="diagnostic-report" class="diagnostic-report" hidden>
           <label id="diagnostic-session-picker" class="diagnostic-field" hidden>
             Session
@@ -217,27 +251,27 @@
           </form>
           <dl class="diagnostic-summary">
             <div><dt>Startup</dt><dd id="diagnostic-startup"></dd></div>
-            <div><dt>Sampled stall time</dt><dd id="diagnostic-stalls"></dd></div>
-            <div><dt>Rebuffer ratio</dt><dd id="diagnostic-ratio"></dd></div>
-            <div><dt>Resolution switches</dt><dd id="diagnostic-switches"></dd></div>
+            <div><dt>Waiting</dt><dd id="diagnostic-stalls"></dd></div>
+            <div><dt>Time waiting</dt><dd id="diagnostic-ratio"></dd></div>
+            <div><dt>Quality changes</dt><dd id="diagnostic-switches"></dd></div>
           </dl>
           <div class="diagnostic-plots">
             <figure>
-              <figcaption>Media throughput <span id="diagnostic-throughput-note">Mbps per completed segment</span></figcaption>
+              <figcaption>Media throughput <span id="diagnostic-throughput-note"></span></figcaption>
               <canvas id="diagnostic-throughput" aria-hidden="true"></canvas>
             </figure>
             <figure>
-              <figcaption>Rendered resolution <span id="diagnostic-resolution-note">Width × height in pixels</span></figcaption>
+              <figcaption>Resolution <span id="diagnostic-resolution-note">Width × height</span></figcaption>
               <canvas id="diagnostic-resolution" aria-hidden="true"></canvas>
             </figure>
             <figure>
-              <figcaption>Buffer ahead <span id="diagnostic-buffer-note">Contiguous seconds</span></figcaption>
+              <figcaption>Buffer ahead <span id="diagnostic-buffer-note"></span></figcaption>
               <canvas id="diagnostic-buffer" aria-hidden="true"></canvas>
             </figure>
             <div id="diagnostic-axis" class="diagnostic-axis" aria-hidden="true"></div>
             <p class="diagnostic-axis-title">Elapsed time</p>
             <ul class="diagnostic-legend" aria-label="Chart markers">
-              <li data-marker="stall">Sampled stall</li>
+              <li data-marker="stall">Playback pauses</li>
               <li data-marker="quality">Resolution change</li>
               <li id="diagnostic-cap-legend" data-marker="cap" hidden>Simulated cap</li>
             </ul>
@@ -256,7 +290,7 @@
         </div>
       </section>
       <section class="application-panel" role="tabpanel" id="panel-history" aria-labelledby="tab-history" tabindex="0" hidden>
-        <p>Saved sessions stay in this browser on this device. Clearing browser data may remove them.</p>
+        <p>Saved to this device; browser data can erase them.</p>
         <p id="history-status" role="status" tabindex="-1"></p>
         <div id="history-actions" class="details-actions" hidden>
           <button type="button" id="history-json" class="details-reset">Export all JSON</button>
@@ -269,7 +303,7 @@
         <div id="history-comparison" class="history-comparison" hidden></div>
       </section>
       <section class="application-panel" role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" tabindex="0" hidden>
-        <p id="experiment-source-hint">Select the Network experiment video in Player to run the simulation.</p>
+        <p id="experiment-source-hint">Choose the experiment video in Player.</p>
         <section id="network-experiment" class="measurements" aria-labelledby="experiment-title" hidden>
           <div class="section-heading"><h2 id="experiment-title">Fast–slow–fast experiment</h2></div>
           <label class="diagnostic-field experiment-rendition">Rendition
